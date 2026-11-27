@@ -13,6 +13,8 @@ end
 # Every root at one wavevector
 modes(plasma, k, alg) = solve(DispersionProblem(plasma, k), alg).omega
 
+tabulate(d, v_perp, v_para) = GyrotropicGridVDF(v_perp, v_para, [pdf(d, x, z) for x in v_perp, z in v_para])
+
 include("test_hermite.jl")
 
 @testset "Umeda 2012 ring beam configuration" begin
@@ -318,9 +320,7 @@ end
     p, e = Proton, Electron
     k = Wavevector(; k = 31.0613 / 4, theta = deg2rad(45))
     wci = gyrofrequency(p, B0)
-    table(d, (w_perp, w_para), vd = 0.0) = let v_perp = range(0, 12w_perp, 241), v_para = range(vd - 12w_para, vd + 12w_para, 481)
-        GyrotropicGridVDF(v_perp, v_para, [pdf(d, x, z) for x in v_perp, z in v_para])
-    end
+    table(d, (w_perp, w_para), vd = 0.0) = tabulate(d, range(0, 12w_perp, 241), range(vd - 12w_para, vd + 12w_para, 481))
     growth(proton, electron) =
         maximum(imag, filter(isfinite, modes(Plasma(Population(p, proton; n), Population(e, electron; n); B0), k, BOHH(; N = 2, J = 24)))) / wci
 

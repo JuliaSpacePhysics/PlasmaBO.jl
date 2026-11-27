@@ -23,6 +23,8 @@ function _samples(vdf, ref)
     f = pdf(vdf)
     return v_perp, v_para, [f(x, z) for x in v_perp, z in v_para]
 end
+# Not through `pdf`, whose bilinear interpolant is O(h²) off.
+_samples(d::GyrotropicGridVDF, _) = (collect(d.v_perp), collect(d.v_para), Array(d.f) ./ d.n)
 
 """
     hermite_reference(vdf) -> (; w_perp, w_para, vd_para, vr_perp)

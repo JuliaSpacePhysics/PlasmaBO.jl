@@ -12,6 +12,15 @@
     @test alm[5, 5] ≈ 0.001927003106303287 rtol = 1.0e-10
 end
 
+@testset "A table is integrated on its own nodes" begin
+    m = ProductBiKappa(; vth_perp = 1.0, vth_para = 1.3, kappa_perp = 5.5, kappa_para = 5.5, vd_para = 0.4)
+    kw = (; w_perp = 1.0, w_para = 1.3, vd_para = 0.4, N_para = 12, N_perp = 12)
+    ref = HermiteVDF(m; kw...).coefficients
+    for v_perp in (0:0.25:12, 0.125:0.25:12)   # node- and cell-centered
+        table = tabulate(m, v_perp, -14:0.25:14)
+        @test table.n .* HermiteVDF(table; kw...).coefficients ≈ ref rtol = 1.0e-9
+    end
+end
 
 @testset "Hermite coefficient thresholding (atol)" begin
     # High-order expansion of a gridded Maxwellian: raw grid-quadrature noise
@@ -23,10 +32,11 @@ end
     n_e = wpe^2 * me * ε0 / q^2
     α = sqrt(1.5) / 100 * c0
     T_eV = α^2 * me / (2 * q)
-    e_vdf = HermiteVDF(BiMaxwellian(; vth = α); N_para = 40, N_perp = 0, atol = 1.0e-10)
-    @test count(!iszero, e_vdf.coefficients) == 1   # pure Maxwellian → only c₀₀ survives
+    table = tabulate(BiMaxwellian(; vth = α), range(0, 8α, 241), range(-8α, 8α, 481))
+    e_th = HermiteVDF(table; w_perp = α, w_para = α, vd_para = 0.0, N_para = 40, N_perp = 0, atol = 1.0e-10)
+    @test count(!iszero, e_th.coefficients) == 1   # pure Maxwellian → only c₀₀ survives
     plasma = Plasma(
-        Population(Electron, e_vdf; n = n_e),
+        Population(Electron, e_th; n = n_e * table.n),
         Population(Proton, BiMaxwellian; T = T_eV, n = n_e);
         B0,
     )
