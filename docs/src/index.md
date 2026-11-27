@@ -83,7 +83,7 @@ Solving the kinetic dispersion relation is traditionally challenging because:
 **Key Advantages**:
 
 -   **No Initial Guesses Required**: The solver finds all unstable and damped modes automatically.
--   **Robostness**: Effectively handles complex kinetic effects and arbitrary velocity distributions (via the [BO-HH](https://github.com/JuliaPlasma/PlasmaBO.jl) expansion).
+-   **Robustness**: Effectively handles complex kinetic effects and arbitrary velocity distributions (via the [BO-HH](https://github.com/JuliaPlasma/PlasmaBO.jl) expansion).
 -   **Efficiency**: Optimized for finding multiple modes in complex plasmas without manual intervention.
 
 ## Features
@@ -117,13 +117,7 @@ f(v_\parallel, v_\perp)=f_\parallel^{\kappa_\parallel}(v_\parallel) f_\perp^{\ka
 
 and uses exact modified plasma dispersion functions $Z_{\kappa}$ and their closed-form rational expansions. Loss-cone, drift, anisotropy are built in analytically.
 
-`BOHH` expands the distribution as
-
-```math
-f_s(v_\parallel,v_\perp)=\sum_{l,m} a_{lm} \rho_l(v_\parallel) u_m(v_\perp)
-```
-
-using Hermite–Hermite (HH) bases. Hermite bases are Maxwellian-centered and accuracy degrades notably for **low κ (strong suprathermal tails)**.
+`BOHH` expands gyrotropic distributions in a Hermite–Hermite basis about a Gaussian ring (see [BOHH math notes](bohh_math.md)). Because the basis is Gaussian-centered, accuracy degrades for **low κ (strong suprathermal tails)**.
 
 ### When should you use each?
 

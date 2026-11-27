@@ -91,13 +91,13 @@ function hermite_reference(d::AbstractVDF)
 end
 
 """
-    HermiteVDF(vdf::AbstractVDF; w_perp, w_para, vd_para, vr_perp, N_para = 16, N_perp = 16, atol = 0)
+    HermiteVDF(vdf::AbstractVDF; w_perp, w_para, vd_para, vr_perp, N_para = 16, N_perp = 16)
 
 Expand a gyrotropic model about [`hermite_reference`](@ref) and normalize to unit density.
 """
 function HermiteVDF(
         vdf::AbstractVDF; w_perp = nothing, w_para = nothing, vd_para = nothing, vr_perp = nothing,
-        N_para = 16, N_perp = 16, atol = 0.0,
+        N_para = 16, N_perp = 16, atol = nothing,
     )
     isgyrotropic(vdf) || throw(ArgumentError("HermiteVDF expands gyrotropic models, not $(nameof(typeof(vdf)))"))
     r = hermite_reference(vdf)
@@ -109,9 +109,7 @@ function HermiteVDF(
     N_para ≥ 0 && N_perp ≥ 0 || throw(ArgumentError("Hermite orders must be nonnegative"))
     ref = (; w_perp, w_para, vd_para, vr_perp)
     c = hermite_coefficients(_samples(vdf, ref)..., ref; N_para, N_perp)
-    if atol > 0
-        @. c = ifelse(abs(c) < atol, zero(c), c)
-    end
+    isnothing(atol) || (c = _threshold(c, atol))
     density = _series_density(c, float(vr_perp / w_perp))
     isfinite(density) && density > 0 || throw(ArgumentError("the expansion has density $density, not positive: raise the orders or change the reference"))
     return HermiteVDF(w_perp, w_para, vd_para, vr_perp, c ./ density)

@@ -28,8 +28,10 @@ const czj24 = [
     -0.48636891219330428093331493852099 - 2.9311741817223824196339069754696im,
 ]
 
+const JPOLE_ORDERS = (4, 6, 8, 10, 12, 16, 20, 24, 28, 32)
+
 """
-    get_jpole_coefficients(J = 8, T = Float64) -> (; bzj, czj)
+    get_jpole_coefficients(J = 8, T = Float64) -> (; bzj, czj, n_moments)
 
 J-pole approximation of the plasma dispersion function, Z(ζ) ≈ Σⱼ bⱼ/(ζ - cⱼ).
 
@@ -223,9 +225,24 @@ function get_jpole_coefficients(J::Int = 8, ::Type{R} = Float64) where {R <: Rea
             -0.1403458271046983 - 3.400858886393542im,
         ]
     else
-        error("Unsupported J-pole number: $J. Supported: 4, 6, 8, 10, 12, 16, 20, 24, 28, 32")
+        error("Unsupported J-pole number: $J. Supported: $(join(JPOLE_ORDERS, ", "))")
     end
 
     # Add conjugate pairs
-    return (; bzj = vcat(bzj, conj.(bzj)), czj = vcat(czj, -conj.(czj)))
+    bzj, czj = vcat(bzj, conj.(bzj)), vcat(czj, -conj.(czj))
+    return (; bzj, czj, n_moments = _count_matched_moments(bzj, czj))
+end
+
+# Number M of leading Gaussian moments I_q = ∫ ζ^q exp(-ζ²) dζ/√π that the poles reproduce: Σⱼ bⱼ cⱼ^q = -I_q for q < M,
+# to max(1e-6, √eps) of their scale (an odd I_q = 0 takes its even neighbours'). A pole sum Σⱼ bⱼ cⱼᵖ/(ξ - cⱼ) stands
+# for the velocity integral of ζᵖ only if p ≤ M.
+function _count_matched_moments(bzj, czj)
+    R = real(eltype(czj))
+    tol = max(R(1.0e-6), sqrt(eps(R)))
+    for q in 0:63
+        I = funIn(R, q)
+        scale = iseven(q) ? I : sqrt(funIn(R, q - 1) * funIn(R, q + 1))
+        !(abs(sum(bzj .* czj .^ q) + I) <= tol * scale) && return q
+    end
+    return 64
 end

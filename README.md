@@ -51,7 +51,7 @@ relation. A single-wavevector `Seed` and `Continuation(BOHH())` use the same New
 
 | solver | distributions |
 |---|---|
-| `BOHH(; N, J)` | using Hermite–Hermite basis; `BiMaxwellian` and `GaussianRing` exactly; other model through `HermiteVDF(model)`; `HermiteVDF(; w_perp, w_para, coefficients, vd_para, vr_perp)` for given coefficients; harmonics whose coupling is below roundoff are dropped from the matrix, so a generous `N` costs little |
+| `BOHH(; N, J)` | `BiMaxwellian` and `GaussianRing` exactly; other gyrotropic models via `HermiteVDF`; harmonics below roundoff are dropped, so a generous `N` costs little |
 | `BOPBK(; N)` | `ProductBiKappa` with integer `kappa_para` in `1:24` |
 | `BOFluid(; gamma_perp, gamma_para)` | multi-fluid solver using population density, drift `vd_para` and `vth_perp_para` |
 
@@ -59,7 +59,7 @@ relation. A single-wavevector `Seed` and `Continuation(BOHH())` use the same New
 |---|---|
 | `Wavevector`, `DispersionProblem`, `solve`, `track`, `Plasma`, `Population`, … | PlasmaDispersionBase's API re-exported |
 | `dispersion_matrix(plasma, k::Wavevector, alg; ref)` | the linear operator, eigenvalues in the units of `plasma`; its eigenvectors end in the fields `(E, B)` with `c = 1` |
-| `HermiteVDF(model; w_perp, w_para, vd_para, vr_perp, N_para, N_perp, atol)` | expansion of a gyrotropic model, about its thermal speeds and drift by default |
+| `HermiteVDF(model; w_perp, w_para, vd_para, vr_perp, N_para, N_perp)` | expansion of a gyrotropic model, about its thermal speeds and drift by default |
 | `polarization_ratio(v, k)` | `Ey/E⊥` of eigenvector `v` |
 | `handedness(v, ω, k; threshold)` | `:R`, `:L` or `:linear` |
 
@@ -68,6 +68,9 @@ relation. A single-wavevector `Seed` and `Continuation(BOHH())` use the same New
     f(v⊥, v∥) = f₀(v⊥, v∥) Σₗₘ coefficients[l+1, m+1] hₗ(√2 (v∥ - vd_para)/w_para) hₘ(√2 (v⊥ - vr_perp)/w_perp)
 
 in the normalized Hermite polynomials `hₙ = Hₙ/√(2ⁿ n!)`, so `f₀` itself is `coefficients = [1;;]`.
+
+For non-Maxwellian parallel profiles, `J` also caps the parallel Hermite order `BOHH` uses (raise `J`, up to `28` in `Float64`, to resolve parallel structure and check convergence — see [BOHH math notes](docs/src/bohh_math.md)).
+
 `PlasmaPopulations.pdf(h, v⊥, v∥)` evaluates the series, to check `HermiteVDF(model)` against `model`.
 
 See [documentation](https://JuliaSpacePhysics.github.io/PlasmaBO.jl/dev/) for worked examples: cold plasma (kinetic vs fluid), ring-beam, firehose, ion-beam, and dispersion-surface tracking.

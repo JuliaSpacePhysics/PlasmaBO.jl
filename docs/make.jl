@@ -25,7 +25,10 @@ makedocs(;
         "Cold plasma (fluid vs kinetic solver)" => "cold_plasma.md",
         "Dispersion surface tracking" => "dispersion_surface.md",
         "Wave polarization and handedness" => "demo_polarization.md",
-        "Math notes" => "math_notes.md",
+        "Math notes" => [
+            "BOHH" => "bohh_math.md",
+            "BOPBK" => "math_notes.md",
+        ],
     ],
     plugins = [bib],
 )

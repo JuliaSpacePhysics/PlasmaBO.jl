@@ -63,7 +63,7 @@ The same with the general Hermite-Hermite (HH) basis solver:
 branch_diagram(electron, BOHH(; N = 4, J = 16); imlims = (-0.012, 0.04))
 ```
 
-HH departs from PBK, even growing where PBK damps: the small parallel kappa index needs more Hermite terms than this truncation keeps. Its roots nearest the L-X and lower R-X seeds are not waves but pole roots of the expansion, near-straight lines `ω ≈ nωce + c k` (`n = 1, 0`).
+HH departs from PBK, even growing where PBK damps: the small parallel kappa index needs more Hermite terms than the parallel orders `l ≤ 11` that `J = 16` poles carry. Its roots nearest the L-X and lower R-X seeds are not waves but pole roots of the expansion, near-straight lines `ω ≈ nωce + c k` (`n = 1, 0`).
 
 For comparison, a Maxwellian electron population with the same thermal speed:
 

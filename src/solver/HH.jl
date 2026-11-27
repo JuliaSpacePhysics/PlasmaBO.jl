@@ -1,14 +1,11 @@
 """
     BOHH(; N = 2, J = 8)
 
-Dispersion solver using the Hermite-Hermite (HH) basis expansion.
+Hermite–Hermite matrix dispersion solver.
 
-`N` controls the truncation order of the cyclotron harmonic index.
-`J` controls the truncation order of the number of poles for Z-function approximation
-
-This method transforms the dispersion relation into a matrix eigenvalue problem
-using J-pole approximation for the plasma dispersion function, allowing
-simultaneous computation of all wave modes.
+`N` is the cyclotron harmonic truncation order; `J` is the number of poles in the
+Z-function approximation and also caps the parallel Hermite order (`l ≤ 3` at `J = 8`,
+up to `l ≤ 25` at `J = 28` in `Float64`).
 """
 @kwdef struct BOHH <: AbstractDispersionAlgorithm
     N::Int = 2
@@ -42,14 +39,40 @@ function _power_coefficients(c::AbstractMatrix, ::Type{T} = eltype(c)) where {T}
     return transpose(_power_basis(T, L)) * Matrix{T}(c) * _power_basis(T, M)
 end
 
+function _truncation_hint(J, n_moments, ::Type{T}) where {T}
+    best_J, best_m = J, n_moments
+    for j in JPOLE_ORDERS
+        m = get_jpole_coefficients(j, T).n_moments
+        if m > best_m
+            best_J, best_m = j, m
+        end
+    end
+    best_m == n_moments && return ""
+    return best_J > J ? "; raise J (up to $best_J for order $(best_m - 3)) to keep more" :
+        "; J = $best_J keeps up to order $(best_m - 3) in $T"
+end
+
 # Susceptibility is linear in alm: a negative density is |n| with negated coefficients.
-function HHSolverParam(s, ::Type{T}) where {T}
+# Parallel orders l ≤ `lmax` only: the zz residue of order l is of degree l + 3 in the pole cⱼ, and the poles carry
+# powers up to their `n_moments`. Dropping rows is the expansion to that order.
+function HHSolverParam(s, ::Type{T}, J, n_moments) where {T}
     iszero(s.Omega) && throw(ArgumentError("BOHH expands about the gyration: needs B0 ≠ 0"))
     h = HermiteVDF(s.vdf)
+    lmax = max(n_moments - 3, 0)
+    L = size(h.coefficients, 1) - 1
+    if n_moments ≥ 3 && L > lmax
+        dropped = maximum(abs, @view h.coefficients[(lmax + 2):end, :])
+        tol = sqrt(max(eps(T), eps(float(real(eltype(h.coefficients))))))
+        # Once per expansion so a loop over k stays quiet, while a new plasma still warns.
+        if dropped > tol * maximum(abs, @view h.coefficients[1:(lmax + 1), :])
+            hint = _truncation_hint(J, n_moments, T)
+            @warn "BOHH(J = $J) truncates the parallel Hermite series from order $L to $lmax$hint" largest_dropped_coefficient = dropped maxlog = 1 _id = hash((lmax, J, T, h.w_perp, h.w_para, h.vd_para, h.vr_perp, h.coefficients))
+        end
+    end
     c = T(s.c)
     return HHSolverParam{T}(
         T(s.Omega), sqrt(abs(T(s.Pi2))), T(h.w_para) / c, T(h.w_perp) / c, T(h.vd_para) / c, T(h.vr_perp) / c,
-        sign(T(s.Pi2)) * _power_coefficients(h.coefficients, T)
+        sign(T(s.Pi2)) * _power_coefficients(@view(h.coefficients[1:min(L, lmax) + 1, :]), T)
     )
 end
 
@@ -144,8 +167,11 @@ function _assemble_species!(ξ, B, p::HHSolverParam{T}, r0, kx, kz, (; bzj, czj)
     return b
 end
 
-prepare(alg::BOHH, populations, ::Type{T}) where {T} =
-    (; species = map(sp -> HHSolverParam(sp, T), populations), jpole = get_jpole_coefficients(alg.J, T))
+function prepare(alg::BOHH, populations, ::Type{T}) where {T}
+    jpole = get_jpole_coefficients(alg.J, T)
+    jpole.n_moments ≥ 3 || @warn "BOHH(J = $(alg.J)) in $T matches only $(jpole.n_moments)/3 Maxwellian moments; use a smaller J or wider type" maxlog = 1 _id = hash((:moments, alg.J, T))
+    return (; species = map(sp -> HHSolverParam(sp, T, alg.J, jpole.n_moments), populations), jpole)
+end
 
 # One triple per (species, n, j) pole, then one pole-free triple (ξ = 0) per species; E couples
 # to each through -I (the current).

@@ -14,3 +14,9 @@ function _from_power_coefficients(alm)
     Mpara, Mperp = (LowerTriangular(_power_basis(T, n - 1)) for n in size(alm))
     return (transpose(Mpara) \ Matrix{T}(alm)) / Mperp
 end
+
+function _threshold(c, atol)
+    Base.depwarn("`HermiteVDF(model; atol)` is deprecated: BOHH drops the roundoff-sized high orders it was for", :HermiteVDF)
+    atol > 0 || return c
+    return map(x -> abs(x) < atol ? zero(x) : x, c)
+end

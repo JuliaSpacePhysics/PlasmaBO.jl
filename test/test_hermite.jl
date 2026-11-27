@@ -47,10 +47,21 @@ end
     end
 end
 
-@testset "Hermite coefficient thresholding (atol)" begin
-    # High-order expansion of a gridded Maxwellian: raw grid-quadrature noise
-    # (~1e-17 of c₀₀) is amplified to ~1e-3 eigenvalue error;
-    # atol thresholding restores the J-pole accuracy floor.
+@testset "BOHH drops parallel orders its poles cannot reproduce" begin
+    # The Gaussian moments each J-pole set reproduces, as docs/src/bohh_math.md lists them
+    @test [PlasmaBO.get_jpole_coefficients(J).n_moments for J in (4, 6, 8, 10, 12, 16, 20, 24, 28, 32)] == [3, 5, 6, 8, 12, 14, 20, 24, 28, 19]
+
+    unit(c; w_para = one(eltype(c))) = let T = eltype(c)
+        Plasma(Population(Particle(; q = one(T), m = one(T)), HermiteVDF(; w_perp = one(T), w_para, coefficients = reshape(c, :, 1)); n = T(ε0)); B0 = T(2))
+    end
+
+    # Dropping the l = 4 row of f/f₀ = 4ζ⁴/3 warns once per expansion, so again for another plasma
+    quartic = [1 / 4, 0, 1 / √2, 0, 1 / √6]
+    @test_logs (:warn, r"from order 4 to 3") (:warn, r"from order 4 to 3") for w in (1.0, 1.0, 2.0)
+        modes(unit(quartic; w_para = w), Wavevector(0.0, 0.0), BOHH(; N = 0))
+    end
+
+    # High-order quadrature noise in a gridded Maxwellian is silently dropped, keeping the whistler root accurate.
     B0 = 45.0e-9
     wce = q * B0 / me
     wpe = 100 * wce
@@ -58,20 +69,19 @@ end
     α = sqrt(1.5) / 100 * c0
     T_eV = α^2 * me / (2 * q)
     table = tabulate(BiMaxwellian(; vth = α), range(0, 8α, 241), range(-8α, 8α, 481))
-    e_th = HermiteVDF(table; w_perp = α, w_para = α, vd_para = 0.0, N_para = 40, N_perp = 0, atol = 1.0e-10)
-    @test count(!iszero, e_th.coefficients) == 1   # pure Maxwellian → only c₀₀ survives
+    e_th = HermiteVDF(table; w_perp = α, w_para = α, vd_para = 0.0, N_para = 40, N_perp = 0)
     plasma = Plasma(
         Population(Electron, e_th; n = n_e),
         Population(Proton, BiMaxwellian; T = T_eV, n = n_e);
         B0,
     )
-    ωs = modes(plasma, Wavevector(0.0, 0.34 * wpe / c0), BOHH(; N = 2, J = 24))
+    ωs = @test_logs modes(plasma, Wavevector(0.0, 0.34 * wpe / c0), BOHH(; N = 2, J = 24))
     ωref = (0.09041982747948 - 0.00223551957235im) * wce   # exact Z-solver Maxwellian whistler
     @test ωs[argmin(abs.(ωs .- ωref))] ≈ ωref rtol = 1.0e-5
 
-    # Thresholding in the Hermite basis leaves genuine high-order modes intact (unlike power-basis thresholding).
-    bk = ProductBiKappa(Electron; T = 2555.0, kappa_perp = 200.0, kappa_para = 1.0)
-    w_perp, w_para = kappa_widths(bk)
-    @test HermiteVDF(bk; w_perp, w_para, N_para = 32, N_perp = 0, atol = 1.0e-10).coefficients ≈
-        HermiteVDF(bk; w_perp, w_para, N_para = 32, N_perp = 0).coefficients
+    high = unit([1.0; zeros(25); 0.1])
+    @test_logs (:warn, r"to 16; J = 28 keeps up to order 25") modes(high, Wavevector(0.0, 0.0), BOHH(; N = 0, J = 32))
+    @test_logs (:warn, r"to 25$") modes(high, Wavevector(0.0, 0.0), BOHH(; N = 0, J = 28))
+
+    @test_logs (:warn, r"Maxwellian moments") @test any(isfinite, modes(unit(Float32.(quartic)), Wavevector(0.0f0, 0.0f0), BOHH(; N = 0, J = 24)))
 end
