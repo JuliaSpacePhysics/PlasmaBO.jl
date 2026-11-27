@@ -6,7 +6,8 @@ using Bumper: Bumper, @no_escape
 using LinearAlgebra
 using Statistics: mean
 using PlasmaPopulations
-using PlasmaPopulations: si_velocity, kappa_widths, pdf, isgyrotropic
+using PlasmaPopulations: si_velocity, kappa_widths
+import PlasmaPopulations: pdf, isgyrotropic
 using Reexport: @reexport
 @reexport using PlasmaDispersionBase
 using PlasmaDispersionBase: normalized, realtype

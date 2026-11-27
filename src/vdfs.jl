@@ -14,6 +14,43 @@ end
 HermiteVDF(; w_perp, w_para, alm = nothing, coefficients = nothing, vd_para = zero(w_para), vr_perp = zero(w_perp)) =
     HermiteVDF(promote(map(si_velocity, (w_perp, w_para, vd_para, vr_perp))...)..., _coefficients(coefficients, alm))
 
+Base.broadcastable(d::HermiteVDF) = Ref(d)
+isgyrotropic(::Type{<:HermiteVDF}) = true
+
+_reference_peak(r) = pdf(GaussianRing(; r.vr_perp, r.w_perp, vth_para = r.w_para, r.vd_para), r.vr_perp, r.vd_para)
+
+struct _HermitePDF{D <: HermiteVDF, F} <: Function
+    d::D
+    f₀::F
+end
+(f::_HermitePDF)(v) = f(hypot(v[1], v[2]), v[3])
+function (f::_HermitePDF)(v_perp, v_para)
+    d = f.d
+    v_perp, v_para = abs(si_velocity(v_perp)), si_velocity(v_para)
+    c = d.coefficients
+    Base.require_one_based_indexing(c)
+    hpara = weighted_hermites(v_para, d.vd_para, d.w_para, size(c, 1) - 1)
+    hperp = weighted_hermites(v_perp, d.vr_perp, d.w_perp, size(c, 2) - 1)
+    series = @no_escape begin
+        buf = _temp_array(eltype(hpara), length(hpara))
+        copyto!(buf, hpara)
+        s = zero(promote_type(eltype(c), eltype(hpara), eltype(hperp)))
+        @inbounds for (m, hm) in enumerate(hperp)
+            t = zero(s)
+            @simd for l in eachindex(buf)
+                t = muladd(c[l, m], buf[l], t)
+            end
+            s = muladd(hm, t, s)
+        end
+        s
+    end
+    return f.f₀ * series
+end
+
+pdf(d::HermiteVDF) = _HermitePDF(d, _reference_peak(d))
+pdf(d::HermiteVDF, v_perp, v_para) = pdf(d)(v_perp, v_para)
+pdf(d::HermiteVDF, v) = pdf(d)(v)
+
 # Nodes `v_perp`, `v_para` and values `f[i_perp, i_para]` to integrate `vdf` against the basis about `ref`.
 # Out to 10 widths the basis has decayed for orders up to ~40; the trapezoid rule converges spectrally in the step.
 function _samples(vdf, ref)

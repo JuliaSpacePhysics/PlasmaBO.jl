@@ -68,6 +68,7 @@ relation. A single-wavevector `Seed` and `Continuation(BOHH())` use the same New
     f(v⊥, v∥) = f₀(v⊥, v∥) Σₗₘ coefficients[l+1, m+1] hₗ(√2 (v∥ - vd_para)/w_para) hₘ(√2 (v⊥ - vr_perp)/w_perp)
 
 in the normalized Hermite polynomials `hₙ = Hₙ/√(2ⁿ n!)`, so `f₀` itself is `coefficients = [1;;]`.
+`PlasmaPopulations.pdf(h, v⊥, v∥)` evaluates the series, to check `HermiteVDF(model)` against `model`.
 
 See [documentation](https://JuliaSpacePhysics.github.io/PlasmaBO.jl/dev/) for worked examples: cold plasma (kinetic vs fluid), ring-beam, firehose, ion-beam, and dispersion-surface tracking.
 

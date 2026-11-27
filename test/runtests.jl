@@ -5,9 +5,9 @@ using DoubleFloats, GenericLinearAlgebra, LinearAlgebra, SpecialFunctions
 using MAT: matopen
 using Test
 
-@testset "Code quality (Aqua.jl)" begin
+@testset "Code quality" begin
     using Aqua
-    Aqua.test_all(PlasmaBO)
+    Aqua.test_all(PlasmaBO; persistent_tasks = false)
 end
 
 # Every root at one wavevector

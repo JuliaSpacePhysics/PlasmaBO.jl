@@ -1,16 +1,25 @@
-# h₀(ξ), …, h_N(ξ) of the normalized Hermite polynomials hₙ = Hₙ/√(2ⁿ n!): hₙ₊₁ = (√2 ξ hₙ - √n hₙ₋₁)/√(n + 1)
-struct Hermites{T}
-    ξ::T
+# Gaussian-weighted normalized Hermite polynomials ψₙ(ζ) = exp(-ζ²) hₙ(√2 ζ),
+# with hₙ = Hₙ/√(2ⁿ n!): ψ₀ = exp(-ζ²), ψₙ₊₁ = (2ζ ψₙ - √n ψₙ₋₁)/√(n + 1).
+struct WeightedHermites{T}
+    ζ::T
     N::Int
 end
-Base.length(h::Hermites) = h.N + 1
-Base.eltype(::Type{Hermites{T}}) where {T} = T
-Base.iterate(h::Hermites{T}) where {T} = (one(T), (0, zero(T), one(T)))
-function Base.iterate(h::Hermites{T}, (n, h₋, hₙ)) where {T}
-    n == h.N && return nothing
-    h₊ = (sqrt(T(2)) * h.ξ * hₙ - sqrt(T(n)) * h₋) / sqrt(T(n + 1))
-    return h₊, (n + 1, hₙ, h₊)
+Base.length(h::WeightedHermites) = max(h.N + 1, 0)
+Base.eltype(::Type{WeightedHermites{T}}) where {T} = T
+function Base.iterate(h::WeightedHermites{T}) where {T}
+    h.N < 0 && return nothing
+    g = exp(-h.ζ^2)
+    return g, (0, zero(T), g, zero(T))
 end
+function Base.iterate(h::WeightedHermites{T}, (n, h₋, hₙ, sₙ)) where {T}
+    n == h.N && return nothing
+    (iszero(hₙ) && iszero(h₋)) && return (zero(T), (n + 1, zero(T), zero(T), zero(T)))
+    s₊ = sqrt(T(n + 1))
+    h₊ = (2 * h.ζ * hₙ - sₙ * h₋) / s₊
+    return h₊, (n + 1, hₙ, h₊, s₊)
+end
+
+weighted_hermites(v, v₀, w, N) = WeightedHermites(float((v - v₀) / w), N)
 
 function _trapezoid_weights(x; mirrored = false)
     w = zeros(float(eltype(x)), length(x))
@@ -24,16 +33,14 @@ function _trapezoid_weights(x; mirrored = false)
     return w
 end
 
-# B[i, n+1] = wᵢ Σₛ hₙ(ξ) exp(-ξ²/2) at ξ = √2 (s vᵢ - v₀)/w over s ∈ (1, -1) if `mirrored` else (1,)
+# B[i, n+1] = wᵢ Σₛ exp(-ζ²) hₙ(√2 ζ) at ζ = (s vᵢ - v₀)/w over s ∈ (1, -1) if `mirrored` else (1,)
 function _basis(v, v₀, w, N; mirrored = false)
-    T = float(promote_type(eltype(v), typeof(v₀), typeof(w)))
-    B = zeros(T, length(v), N + 1)
+    B = zeros(float(promote_type(eltype(v), typeof(v₀), typeof(w))), length(v), N + 1)
     signs = mirrored ? (1, -1) : (1,)
     for (i, (vᵢ, wᵢ)) in enumerate(zip(v, _trapezoid_weights(v; mirrored))), s in signs
-        ξ = sqrt(T(2)) * (s * vᵢ - v₀) / w
-        e = wᵢ * exp(-ξ^2 / 2)
-        for (n, h) in enumerate(Hermites(ξ, N))
-            B[i, n] += e * h
+        hs = weighted_hermites(s * vᵢ, v₀, w, N)
+        for (n, h) in enumerate(hs)
+            @inbounds B[i, n] += wᵢ * h
         end
     end
     return B
@@ -53,6 +60,6 @@ function hermite_coefficients(v_perp, v_para, f, ref; N_para, N_perp)
     (; w_perp, w_para, vd_para, vr_perp) = ref
     Bperp = _basis(v_perp, vr_perp, w_perp, N_perp; mirrored = true)
     Bpara = _basis(v_para, vd_para, w_para, N_para)
-    f₀ = pdf(GaussianRing(; vr_perp, w_perp, vth_para = w_para, vd_para), vr_perp, vd_para)
+    f₀ = _reference_peak(ref)
     return (2 / (π * w_para * w_perp * f₀)) .* (transpose(Bpara) * transpose(f) * Bperp)
 end

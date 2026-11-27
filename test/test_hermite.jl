@@ -12,6 +12,24 @@
     @test alm[5, 5] ≈ 0.001927003106303287 rtol = 1.0e-10
 end
 
+@testset "pdf of a HermiteVDF" begin
+    m = ProductBiKappa(; vth_perp = 2.0e5, vth_para = 3.0e5, kappa_perp = 5.5, kappa_para = 5.5, vd_para = 1.0e5)
+    h = HermiteVDF(m)
+    vp, vz = [0.0, 1.0e5], [-1.0e5, 2.0e5]
+    @test pdf.(h, vp, vz') == pdf(h).(vp, vz')
+    @test pdf(h).(vp, vz') ≈ pdf.(m, vp, vz') rtol = 1.0e-3
+    @test pdf(h)([6.0e4, -8.0e4, 2.0e5]) == pdf(h, [6.0e4, -8.0e4, 2.0e5]) ≈ pdf(h, 1.0e5, 2.0e5)
+    @test iszero(pdf(h, Inf, 0.0)) && isnan(pdf(h, Inf, NaN))
+    @test iszero(pdf(HermiteVDF(; w_perp = 1.0, w_para = 1.0, coefficients = zeros(0, 0)), 0.0, 0.0))
+
+    # Far in a ring's tail, where exp(-ζ²) underflows and hₙ(√2 ζ) overflows in Float32
+    g32 = GaussianRing(; vr_perp = 10.0f0, w_perp = 1.0f0, vth_para = 1.0f0)
+    tail = HermiteVDF(g32; w_perp = 1.1f0, N_perp = 40, N_para = 0)
+    @test pdf(tail, -10.0f0, 0.0f0) == pdf(tail, 10.0f0, 0.0f0)
+    @test pdf(tail, 10.0f0, 0.0f0) ≈ pdf(g32, 10.0f0, 0.0f0) rtol = 1.0e-4
+    @test isfinite(pdf(tail, 100.0f0, 0.0f0))
+end
+
 @testset "A table is integrated on its own nodes" begin
     m = ProductBiKappa(; vth_perp = 1.0, vth_para = 1.3, kappa_perp = 5.5, kappa_para = 5.5, vd_para = 0.4)
     kw = (; w_perp = 1.0, w_para = 1.3, vd_para = 0.4, N_para = 12, N_perp = 12)
