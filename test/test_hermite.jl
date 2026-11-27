@@ -20,7 +20,7 @@ end
     @test pdf(h).(vp, vz') ≈ pdf.(m, vp, vz') rtol = 1.0e-3
     @test pdf(h)([6.0e4, -8.0e4, 2.0e5]) == pdf(h, [6.0e4, -8.0e4, 2.0e5]) ≈ pdf(h, 1.0e5, 2.0e5)
     @test iszero(pdf(h, Inf, 0.0)) && isnan(pdf(h, Inf, NaN))
-    @test iszero(pdf(HermiteVDF(; w_perp = 1.0, w_para = 1.0, coefficients = zeros(0, 0)), 0.0, 0.0))
+    @test_throws "w_perp, w_para > 0" HermiteVDF(Cold())
 
     # Far in a ring's tail, where exp(-ζ²) underflows and hₙ(√2 ζ) overflows in Float32
     g32 = GaussianRing(; vr_perp = 10.0f0, w_perp = 1.0f0, vth_para = 1.0f0)

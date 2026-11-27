@@ -1,3 +1,12 @@
+function _check_hermite_params(w_perp, w_para, vr_perp)
+    w_perp > 0 && w_para > 0 || throw(ArgumentError("HermiteVDF needs w_perp, w_para > 0: a cold population has no expansion"))
+    vr_perp ≥ 0 || throw(ArgumentError("HermiteVDF needs vr_perp ≥ 0"))
+    return nothing
+end
+
+_hermite_params(w_perp, w_para, vd_para, vr_perp) =
+    promote(map(si_velocity, (w_perp, w_para, vd_para, vr_perp))...)
+
 """
     HermiteVDF(; w_perp, w_para, coefficients, vd_para = 0, vr_perp = 0)
 
@@ -9,10 +18,15 @@ struct HermiteVDF{T, A <: AbstractMatrix}
     vd_para::T
     vr_perp::T
     coefficients::A
+    function HermiteVDF(w_perp::T, w_para::T, vd_para::T, vr_perp::T, coefficients::A) where {T, A <: AbstractMatrix}
+        _check_hermite_params(w_perp, w_para, vr_perp)
+        isempty(coefficients) && throw(ArgumentError("HermiteVDF needs at least one coefficient"))
+        return new{T, A}(w_perp, w_para, vd_para, vr_perp, coefficients)
+    end
 end
 
 HermiteVDF(; w_perp, w_para, alm = nothing, coefficients = nothing, vd_para = zero(w_para), vr_perp = zero(w_perp)) =
-    HermiteVDF(promote(map(si_velocity, (w_perp, w_para, vd_para, vr_perp))...)..., _coefficients(coefficients, alm))
+    HermiteVDF(_hermite_params(w_perp, w_para, vd_para, vr_perp)..., _coefficients(coefficients, alm))
 
 Base.broadcastable(d::HermiteVDF) = Ref(d)
 isgyrotropic(::Type{<:HermiteVDF}) = true
@@ -87,15 +101,18 @@ function HermiteVDF(
     )
     isgyrotropic(vdf) || throw(ArgumentError("HermiteVDF expands gyrotropic models, not $(nameof(typeof(vdf)))"))
     r = hermite_reference(vdf)
-    ref = (;
-        w_perp = @something(w_perp, r.w_perp), w_para = @something(w_para, r.w_para),
-        vd_para = @something(vd_para, r.vd_para), vr_perp = @something(vr_perp, r.vr_perp),
+    w_perp, w_para, vd_para, vr_perp = _hermite_params(
+        @something(w_perp, r.w_perp), @something(w_para, r.w_para),
+        @something(vd_para, r.vd_para), @something(vr_perp, r.vr_perp),
     )
+    _check_hermite_params(w_perp, w_para, vr_perp)
+    N_para ≥ 0 && N_perp ≥ 0 || throw(ArgumentError("Hermite orders must be nonnegative"))
+    ref = (; w_perp, w_para, vd_para, vr_perp)
     c = hermite_coefficients(_samples(vdf, ref)..., ref; N_para, N_perp)
     if atol > 0
         @. c = ifelse(abs(c) < atol, zero(c), c)
     end
-    return HermiteVDF(; ref..., coefficients = c)
+    return HermiteVDF(w_perp, w_para, vd_para, vr_perp, c)
 end
 # Exactly their own reference, the single term c₀₀ = 1. Keywords reach the numerical method above.
 function HermiteVDF(d::Union{BiMaxwellian, GaussianRing})
@@ -103,4 +120,3 @@ function HermiteVDF(d::Union{BiMaxwellian, GaussianRing})
     return HermiteVDF(w_perp, w_para, vd_para, vr_perp, ones(typeof(w_perp), 1, 1))
 end
 HermiteVDF(d::HermiteVDF) = d
-HermiteVDF(d::Cold) = throw(ArgumentError("BOHH needs a thermal spread; use BOFluid for a cold population"))
