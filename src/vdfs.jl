@@ -14,13 +14,14 @@ end
 HermiteVDF(; w_perp, w_para, alm = nothing, coefficients = nothing, vd_para = zero(w_para), vr_perp = zero(w_perp)) =
     HermiteVDF(promote(map(si_velocity, (w_perp, w_para, vd_para, vr_perp))...)..., _coefficients(coefficients, alm))
 
-# Tabulates `pdf(vdf, v⊥, v∥)` as `fv[i_para, i_perp]` on the expansion grid of `reference`.
-function gen_fv2d(vdf, reference = hermite_reference(vdf))
-    (; w_perp, w_para, vd_para, vr_perp) = reference
-    v_para = range(vd_para - 10 * w_para, vd_para + 10 * w_para, step = 0.05 * w_para)
-    v_perp = range(0, vr_perp + 10 * w_perp, step = 0.05 * w_perp)
-    fv = [pdf(vdf, x, z) for z in v_para, x in v_perp]
-    return (; v_para, v_perp, fv, w_perp, w_para, vd_para, vr_perp)
+# Nodes `v_perp`, `v_para` and values `f[i_perp, i_para]` to integrate `vdf` against the basis about `ref`.
+# Out to 10 widths the basis has decayed for orders up to ~40; the trapezoid rule converges spectrally in the step.
+function _samples(vdf, ref)
+    (; w_perp, w_para, vd_para, vr_perp) = ref
+    v_perp = range(zero(w_perp), vr_perp + 10 * w_perp; step = w_perp / 20)
+    v_para = range(vd_para - 10 * w_para, vd_para + 10 * w_para; step = w_para / 20)
+    f = pdf(vdf)
+    return v_perp, v_para, [f(x, z) for x in v_perp, z in v_para]
 end
 
 """
@@ -46,18 +47,16 @@ function HermiteVDF(
         N_para = 16, N_perp = 16, atol = 0.0,
     )
     isgyrotropic(vdf) || throw(ArgumentError("HermiteVDF expands gyrotropic models, not $(nameof(typeof(vdf)))"))
-    ref = hermite_reference(vdf)
-    g = gen_fv2d(
-        vdf, (;
-            w_perp = @something(w_perp, ref.w_perp), w_para = @something(w_para, ref.w_para),
-            vd_para = @something(vd_para, ref.vd_para), vr_perp = @something(vr_perp, ref.vr_perp),
-        )
+    r = hermite_reference(vdf)
+    ref = (;
+        w_perp = @something(w_perp, r.w_perp), w_para = @something(w_para, r.w_para),
+        vd_para = @something(vd_para, r.vd_para), vr_perp = @something(vr_perp, r.vr_perp),
     )
-    c = hermite_expansion(g.fv, g.v_para, g.v_perp, g.w_para, g.w_perp; N_para, N_perp, g.vd_para, g.vr_perp)
+    c = hermite_coefficients(_samples(vdf, ref)..., ref; N_para, N_perp)
     if atol > 0
         @. c = ifelse(abs(c) < atol, zero(c), c)
     end
-    return HermiteVDF(g.w_perp, g.w_para, g.vd_para, g.vr_perp, c)
+    return HermiteVDF(; ref..., coefficients = c)
 end
 # Exactly their own reference, the single term c₀₀ = 1. Keywords reach the numerical method above.
 function HermiteVDF(d::Union{BiMaxwellian, GaussianRing})

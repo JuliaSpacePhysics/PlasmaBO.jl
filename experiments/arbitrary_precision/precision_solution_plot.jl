@@ -22,13 +22,10 @@ p, e = Proton, Electron
 proton = ProductBiKappa(p; T_perp = 993.367, T_para = 1986.734, kappa_perp = 5.5, kappa_para = 5.5)
 electron = BiMaxwellian(e; T = 496.683)
 w_perp, w_para = kappa_widths(proton)
-data = PlasmaBO.gen_fv2d(proton, (; w_perp, w_para, vd_para = 0.0, vr_perp = 0.0))
-in_plateau = abs.(sqrt(2) .* data.v_para ./ data.w_para) .<= CUTOFF
-fv = ifelse.(in_plateau, data.fv, zero(eltype(data.fv)))
-coefficients = PlasmaBO.hermite_expansion(
-    fv, data.v_para, data.v_perp, data.w_para, data.w_perp; N_para = NZ, N_perp = 0,
-)
-plateau = HermiteVDF(; w_perp = data.w_perp, w_para = data.w_para, coefficients)
+ref = (; w_perp, w_para, vd_para = 0.0, vr_perp = 0.0)
+v_perp, v_para, fv = PlasmaBO._samples(proton, ref)
+fv[:, abs.(sqrt(2) .* v_para ./ w_para) .> CUTOFF] .= 0
+plateau = HermiteVDF(; w_perp, w_para, coefficients = PlasmaBO.hermite_coefficients(v_perp, v_para, fv, ref; N_para = NZ, N_perp = 0))
 kx, kz = K .* sincos(THETA)
 wci = abs(gyrofrequency(p, B0))
 

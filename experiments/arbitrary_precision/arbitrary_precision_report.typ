@@ -144,8 +144,8 @@ distribution is a parallel top-hat plateau with smooth perpendicular profile:
 ```julia
 vz = collect(range(-6, 6; length = 1201))
 vx = collect(range(0, 6; length = 201))
-fv = [abs(z) <= 1 ? exp(-x^2) : 0.0 for z in vz, x in vx]
-coefficients = hermite_expansion(fv, vz, vx, 1.0, 1.0; N_para = 32, N_perp = 0)
+fv = [abs(z) <= 1 ? exp(-x^2) : 0.0 for x in vx, z in vz]
+coefficients = PlasmaBO.hermite_coefficients(vx, vz, fv, (; w_perp = 1.0, w_para = 1.0, vd_para = 0.0, vr_perp = 0.0); N_para = 32, N_perp = 0)
 
 # Assemble BOHH with N = 1, J = 4 and compare its 3 x 3
 # accumulated susceptibility block against BigFloat(256).

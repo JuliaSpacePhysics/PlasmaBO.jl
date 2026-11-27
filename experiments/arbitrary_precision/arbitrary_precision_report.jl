@@ -15,8 +15,8 @@ setprecision(BigFloat, 256)
 
 vz = collect(range(-6, 6; length = 1201))
 vx = collect(range(0, 6; length = 201))
-fv = [abs(z) <= 1 ? exp(-x^2) : 0.0 for z in vz, x in vx]
-coefficients = PlasmaBO.hermite_expansion(fv, vz, vx, 1.0, 1.0; N_para = 32, N_perp = 0)
+fv = [abs(z) <= 1 ? exp(-x^2) : 0.0 for x in vx, z in vz]
+coefficients = PlasmaBO.hermite_coefficients(vx, vz, fv, (; w_perp = 1.0, w_para = 1.0, vd_para = 0.0, vr_perp = 0.0); N_para = 32, N_perp = 0)
 
 const N = 1
 const J = 4
