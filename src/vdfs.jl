@@ -81,9 +81,12 @@ _samples(d::GyrotropicGridVDF, _) = (collect(d.v_perp), collect(d.v_para), Array
     hermite_reference(vdf) -> (; w_perp, w_para, vd_para, vr_perp)
 
 Shifted-Gaussian reference [m/s] that `vdf` is expanded about: its thermal speeds and mean drift,
-so a model and its tabulation expand alike.
+so a model and its tabulation expand alike, unless the model has a width that makes its series finite.
 """
 hermite_reference(d::GaussianRing) = (; d.w_perp, w_para = d.vth_para, d.vd_para, d.vr_perp)
+# About θ⊥ the loss cone is a finite series for integer j, and converges slowly about vth_perp.
+hermite_reference(d::DoryGuestHarris) =
+    (; w_perp = d.vth_perp / sqrt(1 + d.loss_cone), w_para = d.vth_para, d.vd_para, vr_perp = zero(d.vd_para))
 function hermite_reference(d::AbstractVDF)
     w_perp, w_para = vth_perp_para(d)
     vd_para = mean(d)[3]

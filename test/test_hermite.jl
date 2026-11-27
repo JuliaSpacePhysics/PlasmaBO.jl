@@ -23,6 +23,14 @@ end
     @test iszero(pdf(h, Inf, 0.0)) && isnan(pdf(h, Inf, NaN))
     @test_throws "w_perp, w_para > 0" HermiteVDF(Cold())
 
+    # A loss cone is a finite series about θ⊥, so N_perp = 2j matches N_perp = 16 in BOHH
+    cone = DoryGuestHarris(; vth_perp = 2.0e5, vth_para = 3.0e5, loss_cone = 2)
+    @test pdf(HermiteVDF(cone), 1.5e5, 1.0e5) ≈ pdf(cone, 1.5e5, 1.0e5) rtol = 1.0e-10
+    p_cone(N_perp) = Plasma(Population(Electron, HermiteVDF(cone; N_para = 0, N_perp); n = 1.0e7); B0 = 1.0e-6)
+    k_cone = Wavevector(1.0e-4, 1.0e-4)
+    @test sort(modes(p_cone(4), k_cone, BOHH(; N = 2, J = 8)); by = real) ≈
+        sort(modes(p_cone(16), k_cone, BOHH(; N = 2, J = 8)); by = real) rtol = 1.0e-10
+
     # Far in a ring's tail, where exp(-ζ²) underflows and hₙ(√2 ζ) overflows in Float32
     g32 = GaussianRing(; vr_perp = 10.0f0, w_perp = 1.0f0, vth_para = 1.0f0)
     tail = HermiteVDF(g32; w_perp = 1.1f0, N_perp = 40, N_para = 0)
