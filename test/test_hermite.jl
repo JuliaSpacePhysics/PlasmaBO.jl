@@ -31,6 +31,10 @@ end
     @test sort(modes(p_cone(4), k_cone, BOHH(; N = 2, J = 8)); by = real) ≈
         sort(modes(p_cone(16), k_cone, BOHH(; N = 2, J = 8)); by = real) rtol = 1.0e-10
 
+    # A Gaussian about its own reference is one term at any order
+    g = GaussianRing(; vr_perp = 0.5, w_perp = 1.0, vth_para = 1.0)
+    @test HermiteVDF(g; N_perp = 4, N_para = 0).coefficients == ones(1, 1)
+
     # Far in a ring's tail, where exp(-ζ²) underflows and hₙ(√2 ζ) overflows in Float32
     g32 = GaussianRing(; vr_perp = 10.0f0, w_perp = 1.0f0, vth_para = 1.0f0)
     tail = HermiteVDF(g32; w_perp = 1.1f0, N_perp = 40, N_para = 0)

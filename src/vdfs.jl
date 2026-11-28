@@ -111,15 +111,15 @@ function HermiteVDF(
     _check_hermite_params(w_perp, w_para, vr_perp)
     N_para ≥ 0 && N_perp ≥ 0 || throw(ArgumentError("Hermite orders must be nonnegative"))
     ref = (; w_perp, w_para, vd_para, vr_perp)
+    # Exact single term about its own reference. Projecting a ring (`vr_perp > 0`) does not recover c₀₀ = 1
+    # because `hermite_coefficients` extends f evenly to v⊥ < 0, adding a mirror peak at -vr_perp.
+    if vdf isa Union{BiMaxwellian, GaussianRing} && (w_perp, w_para, vd_para, vr_perp) == _hermite_params(r.w_perp, r.w_para, r.vd_para, r.vr_perp)
+        return HermiteVDF(w_perp, w_para, vd_para, vr_perp, ones(typeof(w_perp), 1, 1))
+    end
     c = hermite_coefficients(_samples(vdf, ref)..., ref; N_para, N_perp)
     isnothing(atol) || (c = _threshold(c, atol))
     density = _series_density(c, float(vr_perp / w_perp))
     isfinite(density) && density > 0 || throw(ArgumentError("the expansion has density $density, not positive: raise the orders or change the reference"))
     return HermiteVDF(w_perp, w_para, vd_para, vr_perp, c ./ density)
-end
-# Exactly their own reference, the single term c₀₀ = 1. Keywords reach the numerical method above.
-function HermiteVDF(d::Union{BiMaxwellian, GaussianRing})
-    (; w_perp, w_para, vd_para, vr_perp) = hermite_reference(d)
-    return HermiteVDF(w_perp, w_para, vd_para, vr_perp, ones(typeof(w_perp), 1, 1))
 end
 HermiteVDF(d::HermiteVDF) = d
