@@ -69,7 +69,7 @@ relation. A single-wavevector `Seed` and `Continuation(BOHH())` use the same New
 
 in the normalized Hermite polynomials `hₙ = Hₙ/√(2ⁿ n!)`, so `f₀` itself is `coefficients = [1;;]`.
 
-For non-Maxwellian parallel profiles, `J` also caps the parallel Hermite order `BOHH` uses (raise `J`, up to `28` in `Float64`, to resolve parallel structure and check convergence — see [BOHH math notes](docs/src/bohh_math.md)).
+`BOHH`'s `J` also caps the parallel Hermite order (`l ≤ 3` at default `J = 8`, up to `l ≤ 25` at `J = 28` in `Float64`; see [BOHH math notes](docs/src/bohh_math.md)). Default `J = 8` suffices for Maxwellian `v∥` (including perpendicular rings and loss cones); raise `J` to resolve non-Maxwellian parallel structure and check convergence.
 
 `PlasmaPopulations.pdf(h, v⊥, v∥)` evaluates the series, to check `HermiteVDF(model)` against `model`.
 

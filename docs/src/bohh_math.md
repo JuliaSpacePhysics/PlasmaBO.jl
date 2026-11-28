@@ -14,7 +14,7 @@ where $\zeta = (v_\| - v_{d\|})/w_\|$, $\chi = (v_\perp - v_{r\perp})/w_\perp$, 
 The Hermite functions $\{\psi_n\}$ form a complete orthogonal basis of $L^2(\mathbb{R})$ with uniform norm $\lVert \psi_n \rVert_{L^2}^2 = \sqrt{\pi/2}$. The series converges in $L^2(\mathbb{R}^2)$ as $N_\|, N_\perp \to \infty$ for any $f \in L^2$ and any reference parameters $w_\|, w_\perp > 0$, $v_{r\perp} \ge 0$; at finite $(N_\|, N_\perp)$, matching $f_0$ to the bulk shift and thermal widths keeps truncation error small.
 
 - **Over generic bases (Fourier, splines, polynomials):** the Gaussian factor $e^{-\zeta^2}$ reduces the parallel velocity integral analytically to the plasma dispersion function $Z(\xi)$, enabling $J$-pole matrix linearization. In $v_\perp$, Hermite functions of $\chi$ represent shifted rings ($v_{r\perp} > 0$) without the high radial orders needed by Laguerre polynomials in $v_\perp^2$, while $e^{-\chi^2}$ localizes the perpendicular Bessel integrals.
-- **Over the unscaled (Grad) basis $h_n(\zeta)e^{-\zeta^2}$:** projecting onto $h_n(\zeta)$ requires $\int f^2 e^{\zeta^2}\,d\zeta < \infty$, which diverges for heavy-tailed distributions (such as kappa VDFs) or narrow $w$. Scaling by $\sqrt{2}$ gives $L^2(\mathbb{R})$ convergence for all square-integrable $f$, at the cost that $\psi_l$ is no longer orthogonal to $1, \zeta, \zeta^2$ under $d\zeta$.
+- **Over the unscaled (Grad) basis $h_n(\zeta)e^{-\zeta^2}$:** projecting onto $h_n(\zeta)$ requires $\int f^2 e^{\zeta^2}\,d\zeta < \infty$, which diverges for heavy-tailed distributions (such as kappa VDFs) or narrow $w$. Scaling by $\sqrt{2}$ gives $L^2(\mathbb{R})$ convergence for all square-integrable $f$, at the cost that $\psi_l$ is no longer orthogonal to $1, \zeta, \zeta^2$ under $d\zeta$ (handled below).
 
 ## Parallel order limit from the $J$-pole moments
 
@@ -49,3 +49,18 @@ Above $l_{\max}$, even roundoff-sized coefficients are amplified by $c_j^p$ and 
 | $l_{\max} = M - 3$ | 0 | 2 | 3 | 5 | 9 | 11 | 17 | 21 | 25 | 16 |
 
 At $J = 32$, cancellation among large residues $b_j$ in the `Float64` pole table reduces $M$ below $J = 28$; in `Float32`, $M = 3$ at $J = 16$ and $M < 3$ for $J \ge 24$ (where even a Maxwellian loses its required 3 moments and `BOHH` warns).
+
+## Moment-preserving parallel truncation
+
+Because $\psi_l$ is not orthogonal to $1, \zeta, \zeta^2$ under $d\zeta$ ($\int \psi_{2n}\,d\zeta/\sqrt{\pi} \sim (\pi n)^{-1/4}$), simply dropping rows $l > l_{\max}$ shifts density (hence $\omega_p$ even at $k = 0$), drift, and parallel pressure.
+
+When $N_\| > l_{\max}$, `BOHH` shifts the kept rows by the minimum-norm $\Delta c$ restoring those moments at every $v_\perp$:
+
+```math
+\min_{\Delta c} \lVert \Delta c \rVert_2^2 \qquad \text{s.t.} \qquad G_{\text{kept}}\,\Delta c = G_{\text{dropped}}\,c_{\text{dropped}},
+```
+
+where $G_{ql} = \frac{1}{\sqrt{\pi}}\int_{-\infty}^{\infty} h_q(\sqrt{2}\zeta)\,h_l(\sqrt{2}\zeta)\,e^{-\zeta^2}\,d\zeta$ for $q \in \{0,\dots,\min(2, l_{\max})\}$. Equal $L^2$ norms of $\{\psi_l\}$ make this the unique $L^2$-closest order-$l_{\max}$ series with the same density, drift, and parallel pressure.
+
+- Only $q \le 2$ are constrained: matching all moments up to $l_{\max}$ is ill-conditioned ($\operatorname{cond} \sim 10^7$ at $l_{\max} = 16$) and excites spurious growth.
+- At $J = 8$ ($l_{\max} = 3$), even parallel profiles retain only $l \in \{0, 2\}$, uniquely fixed by density and parallel pressure (collapsing a product VDF about $w_\| = v_{\text{th}\|}$ to a Maxwellian in $v_\|$). Resolving parallel kurtosis or suprathermal damping requires $J \ge 10$.

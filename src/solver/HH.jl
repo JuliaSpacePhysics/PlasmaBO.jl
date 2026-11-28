@@ -53,8 +53,6 @@ function _truncation_hint(J, n_moments, ::Type{T}) where {T}
 end
 
 # Susceptibility is linear in alm: a negative density is |n| with negated coefficients.
-# Parallel orders l ≤ `lmax` only: the zz residue of order l is of degree l + 3 in the pole cⱼ, and the poles carry
-# powers up to their `n_moments`. Dropping rows is the expansion to that order.
 function HHSolverParam(s, ::Type{T}, J, n_moments) where {T}
     iszero(s.Omega) && throw(ArgumentError("BOHH expands about the gyration: needs B0 ≠ 0"))
     h = HermiteVDF(s.vdf)
@@ -72,8 +70,33 @@ function HHSolverParam(s, ::Type{T}, J, n_moments) where {T}
     c = T(s.c)
     return HHSolverParam{T}(
         T(s.Omega), sqrt(abs(T(s.Pi2))), T(h.w_para) / c, T(h.w_perp) / c, T(h.vd_para) / c, T(h.vr_perp) / c,
-        sign(T(s.Pi2)) * _power_coefficients(@view(h.coefficients[1:min(L, lmax) + 1, :]), T)
+        sign(T(s.Pi2)) * _power_coefficients(_truncate_parallel(h.coefficients, lmax, T), T)
     )
+end
+
+# G[k+1, l+1] = ∫ hₖ(√2ζ) hₗ(√2ζ) exp(-ζ²) dζ/√π for k ≤ K, l ≤ L,
+# using 2ζ hₗ(√2ζ) = √(l+1) hₗ₊₁(√2ζ) + √l hₗ₋₁(√2ζ) and the same recurrence in k.
+function _parallel_moments(K, L, ::Type{T}) where {T}
+    M = L + K
+    G = zeros(T, K + 1, M + 1)
+    G[1, :] .= _parallel_weights(M + 1, T)
+    @inbounds for k in 0:(K - 1), l in 0:(M - k - 1)
+        prev_l = l ≥ 1 ? sqrt(T(l)) * G[k + 1, l] : zero(T)
+        prev_k = k ≥ 1 ? sqrt(T(k)) * G[k, l + 1] : zero(T)
+        G[k + 2, l + 1] = (sqrt(T(l + 1)) * G[k + 1, l + 2] + prev_l - prev_k) / sqrt(T(k + 1))
+    end
+    return G[:, 1:(L + 1)]
+end
+
+# Drop l > lmax with the minimum-norm Δc restoring density, drift and parallel pressure at every v⊥.
+function _truncate_parallel(c, lmax, ::Type{T}) where {T}
+    L = size(c, 1) - 1
+    C = Matrix{T}(c)
+    L ≤ lmax && return C
+    G = _parallel_moments(min(2, lmax), L, T)
+    kept, dropped = (1:(lmax + 1)), ((lmax + 2):(L + 1))
+    Gk = G[:, kept]
+    return C[kept, :] + Gk' * ((Gk * Gk') \ (G[:, dropped] * C[dropped, :]))
 end
 
 # alm-weighted m-sums of the `_compute_integral_matrices!` moments, for each l and product q:

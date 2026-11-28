@@ -10,7 +10,7 @@
 ### Fixed
 
 - `HermiteVDF(model)` has unit density, so that `Population(...; n)` sets the density: the truncated expansion was off by up to 6e-3 (κ = 2).
-- `BOHH` drops the parallel Hermite orders whose Gaussian moments its `J` poles do not reproduce (`l > 3` at the default `J = 8`, `l > 11` at `J = 16`; see the [BOHH math notes](docs/src/bohh_math.md)). Results for non-Maxwellian models change, and need a larger `J` for the same orders.
+- `BOHH` drops the parallel Hermite orders whose Gaussian moments its `J` poles do not reproduce (`l > 3` at the default `J = 8`, `l > 11` at `J = 16`; see the [BOHH math notes](docs/src/bohh_math.md)), and refits the kept ones to the parallel density, drift and pressure. Results for non-Maxwellian models change, and need a larger `J` for the same orders.
 
 ## [0.3.0] - 2026-11-12
 

@@ -67,10 +67,21 @@ end
         Plasma(Population(Particle(; q = one(T), m = one(T)), HermiteVDF(; w_perp = one(T), w_para, coefficients = reshape(c, :, 1)); n = T(ε0)); B0 = T(2))
     end
 
-    # Dropping the l = 4 row of f/f₀ = 4ζ⁴/3 warns once per expansion, so again for another plasma
+    # Truncation keeps density, drift and pressure at every v⊥, also of a series without density
+    kappa = HermiteVDF(ProductBiKappa(; vth_perp = 1.0, vth_para = 1.3, kappa_perp = 5.5, kappa_para = 5.5, vd_para = 0.4))
+    massless = HermiteVDF(; w_perp = 1.0, w_para = 1.0, coefficients = reshape([-sqrt(3 / 8), 0, 0, 0, 1], :, 1))
+    moments(h) = [sum(z^k * pdf(h, x, z) for z in -15:0.05:15) for k in 0:2, x in (0.0, 0.7, 1.5)]
+    for h in (kappa, massless)
+        t = HermiteVDF(h.w_perp, h.w_para, h.vd_para, h.vr_perp, PlasmaBO._truncate_parallel(h.coefficients, 3, Float64))
+        @test size(t.coefficients, 1) == 4
+        @test moments(t) ≈ moments(h) rtol = 1.0e-10
+    end
+
+    # f/f₀ = 4ζ⁴/3, whose l = 4 row holds 1/4 of the density: at k = 0 the oscillation is still at ωp. It warns once
+    # per expansion, so again for another plasma.
     quartic = [1 / 4, 0, 1 / √2, 0, 1 / √6]
     @test_logs (:warn, r"from order 4 to 3") (:warn, r"from order 4 to 3") for w in (1.0, 1.0, 2.0)
-        modes(unit(quartic; w_para = w), Wavevector(0.0, 0.0), BOHH(; N = 0))
+        @test minimum(abs, modes(unit(quartic; w_para = w), Wavevector(0.0, 0.0), BOHH(; N = 0)) .- 1) < 1.0e-10
     end
 
     # High-order quadrature noise in a gridded Maxwellian is silently dropped, keeping the whistler root accurate.
@@ -96,4 +107,19 @@ end
     @test_logs (:warn, r"to 25$") modes(high, Wavevector(0.0, 0.0), BOHH(; N = 0, J = 28))
 
     @test_logs (:warn, r"Maxwellian moments") @test any(isfinite, modes(unit(Float32.(quartic)), Wavevector(0.0f0, 0.0f0), BOHH(; N = 0, J = 24)))
+
+    # Non-Maxwellian benchmark (Cattaert 2007 geometry, κ∥ = 4): converges toward BOPBK on R-X and O without spurious growth.
+    pbk = ProductBiKappa(Electron; T = 2555.0, kappa_perp = 200.0, kappa_para = 4.0)
+    pbk_plasma = Plasma(Population(Electron, pbk; n = 2.43e6); B0 = 1.0e-6)
+    wce_k = abs(gyrofrequency(Electron, 1.0e-6))
+    k_pbk = Wavevector(; k = 0.1 * wce_k / vth_perp_para(pbk)[1], theta = deg2rad(30))
+    ref_roots = modes(pbk_plasma, k_pbk, BOPBK(; N = 4))
+    refs = [ref_roots[argmin(abs.(ref_roots .- f * wce_k))] for f in (1.37, 1.07)]
+    err_J = map((8, 16, 24)) do J
+        ωs = J < 24 ? (@test_logs (:warn, r"truncates") modes(pbk_plasma, k_pbk, BOHH(; N = 4, J))) :
+            (@test_logs modes(pbk_plasma, k_pbk, BOHH(; N = 4, J)))
+        @test maximum(imag, ωs) / wce_k < 1.0e-2
+        maximum(r -> minimum(abs, ωs .- r), refs) / wce_k
+    end
+    @test 1.0e-3 > err_J[1] > err_J[2] > err_J[3]
 end
