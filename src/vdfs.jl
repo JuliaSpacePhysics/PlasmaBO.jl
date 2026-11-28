@@ -10,7 +10,7 @@ _hermite_params(w_perp, w_para, vd_para, vr_perp) =
 """
     HermiteVDF(; w_perp, w_para, coefficients, vd_para = 0, vr_perp = 0)
 
-Hermite series about a Gaussian ring.
+Hermite series about a Gaussian ring. `coefficients` are stored as given (not normalized).
 """
 struct HermiteVDF{T, A <: AbstractMatrix}
     w_perp::T
@@ -93,7 +93,7 @@ end
 """
     HermiteVDF(vdf::AbstractVDF; w_perp, w_para, vd_para, vr_perp, N_para = 16, N_perp = 16, atol = 0)
 
-Expand a PlasmaPopulations model, about [`hermite_reference`](@ref) unless overridden.
+Expand a gyrotropic model about [`hermite_reference`](@ref) and normalize to unit density.
 """
 function HermiteVDF(
         vdf::AbstractVDF; w_perp = nothing, w_para = nothing, vd_para = nothing, vr_perp = nothing,
@@ -112,7 +112,9 @@ function HermiteVDF(
     if atol > 0
         @. c = ifelse(abs(c) < atol, zero(c), c)
     end
-    return HermiteVDF(w_perp, w_para, vd_para, vr_perp, c)
+    density = _series_density(c, float(vr_perp / w_perp))
+    isfinite(density) && density > 0 || throw(ArgumentError("the expansion has density $density, not positive: raise the orders or change the reference"))
+    return HermiteVDF(w_perp, w_para, vd_para, vr_perp, c ./ density)
 end
 # Exactly their own reference, the single term c₀₀ = 1. Keywords reach the numerical method above.
 function HermiteVDF(d::Union{BiMaxwellian, GaussianRing})

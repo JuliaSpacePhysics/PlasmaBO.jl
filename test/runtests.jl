@@ -101,10 +101,12 @@ end
     # BO's (Matlab) expansion of the same distribution, as coefficients of powers
     fvc = matopen(file -> read(file, "fvc"), joinpath(@__DIR__, "firehose_Astfalk17_fvceff1.mat"))
     @test [hermite.w_perp, hermite.w_para] ≈ [fvc["vtp"], fvc["vtz"]]
-    @test PlasmaBO._power_coefficients(hermite.coefficients) ≈ fvc["alm"] rtol = 1.0e-4
+    # Compare the shape independently of its overall density
+    alm = PlasmaBO._power_coefficients(hermite.coefficients)
+    @test alm ./ alm[1, 1] ≈ fvc["alm"] ./ fvc["alm"][1, 1] rtol = 1.0e-4
 
     given = @test_deprecated HermiteVDF(; w_perp, w_para, alm = fvc["alm"])
-    @test given.coefficients ≈ hermite.coefficients rtol = 1.0e-4
+    @test given.coefficients ./ given.coefficients[1, 1] ≈ hermite.coefficients ./ hermite.coefficients[1, 1] rtol = 1.0e-4
 
     kn = 31.0613
     k = kn / 4

@@ -6,6 +6,10 @@
 
 - `HermiteVDF(; alm)`: give `coefficients` of normalized Hermite polynomials instead. `HermiteVDF(; w_perp, w_para, alm).coefficients` converts existing ones.
 
+### Fixed
+
+- `HermiteVDF(model)` has unit density, so that `Population(...; n)` sets the density: the truncated expansion was off by up to 6e-3 (κ = 2).
+
 ## [0.3.0] - 2026-11-12
 
 ### Changed
