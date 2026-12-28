@@ -1,20 +1,18 @@
 """
-    HermiteVDF(; w_perp, w_para, alm, vd_para = 0, vr_perp = 0)
+    HermiteVDF(; w_perp, w_para, coefficients, vd_para = 0, vr_perp = 0)
 
-A distribution given by its Hermite–Hermite expansion coefficients `alm` about the
-shifted-Gaussian reference with 1/e widths `w_perp, w_para` centered on `vd_para, vr_perp` [m/s],
-see [`hermite_expansion`](@ref). [`BOHH`](@ref) uses it as is; every other model is expanded into one.
+Hermite series about a Gaussian ring.
 """
 struct HermiteVDF{T, A <: AbstractMatrix}
     w_perp::T
     w_para::T
     vd_para::T
     vr_perp::T
-    alm::A
+    coefficients::A
 end
 
-HermiteVDF(; w_perp, w_para, alm, vd_para = zero(w_para), vr_perp = zero(w_perp)) =
-    HermiteVDF(promote(map(si_velocity, (w_perp, w_para, vd_para, vr_perp))...)..., alm)
+HermiteVDF(; w_perp, w_para, alm = nothing, coefficients = nothing, vd_para = zero(w_para), vr_perp = zero(w_perp)) =
+    HermiteVDF(promote(map(si_velocity, (w_perp, w_para, vd_para, vr_perp))...)..., _coefficients(coefficients, alm))
 
 # Tabulates `pdf(vdf, v⊥, v∥)` as `fv[i_para, i_perp]` on the expansion grid of `reference`.
 function gen_fv2d(vdf, reference = hermite_reference(vdf))
@@ -55,10 +53,13 @@ function HermiteVDF(
             vd_para = @something(vd_para, ref.vd_para), vr_perp = @something(vr_perp, ref.vr_perp),
         )
     )
-    alm = hermite_expansion(g.fv, g.v_para, g.v_perp, g.w_para, g.w_perp; N_para, N_perp, g.vd_para, g.vr_perp, atol).alm
-    return HermiteVDF(g.w_perp, g.w_para, g.vd_para, g.vr_perp, alm)
+    c = hermite_expansion(g.fv, g.v_para, g.v_perp, g.w_para, g.w_perp; N_para, N_perp, g.vd_para, g.vr_perp)
+    if atol > 0
+        @. c = ifelse(abs(c) < atol, zero(c), c)
+    end
+    return HermiteVDF(g.w_perp, g.w_para, g.vd_para, g.vr_perp, c)
 end
-# Exactly their own reference, the single term a₀₀ = 1. Keywords reach the numerical method above.
+# Exactly their own reference, the single term c₀₀ = 1. Keywords reach the numerical method above.
 function HermiteVDF(d::Union{BiMaxwellian, GaussianRing})
     (; w_perp, w_para, vd_para, vr_perp) = hermite_reference(d)
     return HermiteVDF(w_perp, w_para, vd_para, vr_perp, ones(typeof(w_perp), 1, 1))

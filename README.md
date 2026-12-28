@@ -51,7 +51,7 @@ relation. A single-wavevector `Seed` and `Continuation(BOHH())` use the same New
 
 | solver | distributions |
 |---|---|
-| `BOHH(; N, J)` | using Hermite–Hermite basis; `BiMaxwellian` and `GaussianRing` exactly; other model through `HermiteVDF(model)`; `HermiteVDF(; w_perp, w_para, alm, vd_para, vr_perp)` for given coefficients; harmonics whose coupling is below roundoff are dropped from the matrix, so a generous `N` costs little |
+| `BOHH(; N, J)` | using Hermite–Hermite basis; `BiMaxwellian` and `GaussianRing` exactly; other model through `HermiteVDF(model)`; `HermiteVDF(; w_perp, w_para, coefficients, vd_para, vr_perp)` for given coefficients; harmonics whose coupling is below roundoff are dropped from the matrix, so a generous `N` costs little |
 | `BOPBK(; N)` | `ProductBiKappa` with integer `kappa_para` in `1:24` |
 | `BOFluid(; gamma_perp, gamma_para)` | multi-fluid solver using population density, drift `vd_para` and `vth_perp_para` |
 
@@ -62,6 +62,12 @@ relation. A single-wavevector `Seed` and `Continuation(BOHH())` use the same New
 | `HermiteVDF(model; w_perp, w_para, vd_para, vr_perp, N_para, N_perp, atol)` | expansion of a gyrotropic model, about its thermal speeds and drift by default |
 | `polarization_ratio(v, k)` | `Ey/E⊥` of eigenvector `v` |
 | `handedness(v, ω, k; threshold)` | `:R`, `:L` or `:linear` |
+
+`HermiteVDF` is the series about the Gaussian ring `f₀ = GaussianRing(; vr_perp, w_perp, vth_para = w_para, vd_para)`
+
+    f(v⊥, v∥) = f₀(v⊥, v∥) Σₗₘ coefficients[l+1, m+1] hₗ(√2 (v∥ - vd_para)/w_para) hₘ(√2 (v⊥ - vr_perp)/w_perp)
+
+in the normalized Hermite polynomials `hₙ = Hₙ/√(2ⁿ n!)`, so `f₀` itself is `coefficients = [1;;]`.
 
 See [documentation](https://JuliaSpacePhysics.github.io/PlasmaBO.jl/dev/) for worked examples: cold plasma (kinetic vs fluid), ring-beam, firehose, ion-beam, and dispersion-surface tracking.
 

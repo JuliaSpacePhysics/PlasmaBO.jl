@@ -16,7 +16,7 @@ setprecision(BigFloat, 256)
 vz = collect(range(-6, 6; length = 1201))
 vx = collect(range(0, 6; length = 201))
 fv = [abs(z) <= 1 ? exp(-x^2) : 0.0 for z in vz, x in vx]
-alm = PlasmaBO.hermite_expansion(fv, vz, vx, 1.0, 1.0; N_para = 32, N_perp = 0).alm
+coefficients = PlasmaBO.hermite_expansion(fv, vz, vx, 1.0, 1.0; N_para = 32, N_perp = 0)
 
 const N = 1
 const J = 4
@@ -33,7 +33,7 @@ const TYPES = [
 
 function report_matrix(::Type{T}) where {T}
     # unit gyro- and plasma frequency, unit thermal speeds
-    vdf = HermiteVDF(; w_perp = one(T), w_para = one(T), alm = T.(alm))
+    vdf = HermiteVDF(; w_perp = one(T), w_para = one(T), coefficients = T.(coefficients))
     plasma = Plasma(Population(Particle(; q = one(T), m = one(T)), vdf; n = T(PlasmaPopulations.EPS0_SI)); B0 = one(T))
     return dispersion_matrix(plasma, Wavevector(T(0.2), T(0.1)), BOHH(; N, J))
 end

@@ -25,10 +25,10 @@ w_perp, w_para = kappa_widths(proton)
 data = PlasmaBO.gen_fv2d(proton, (; w_perp, w_para, vd_para = 0.0, vr_perp = 0.0))
 in_plateau = abs.(sqrt(2) .* data.v_para ./ data.w_para) .<= CUTOFF
 fv = ifelse.(in_plateau, data.fv, zero(eltype(data.fv)))
-alm = PlasmaBO.hermite_expansion(
+coefficients = PlasmaBO.hermite_expansion(
     fv, data.v_para, data.v_perp, data.w_para, data.w_perp; N_para = NZ, N_perp = 0,
-).alm
-plateau = HermiteVDF(; w_perp = data.w_perp, w_para = data.w_para, alm)
+)
+plateau = HermiteVDF(; w_perp = data.w_perp, w_para = data.w_para, coefficients)
 kx, kz = K .* sincos(THETA)
 wci = abs(gyrofrequency(p, B0))
 

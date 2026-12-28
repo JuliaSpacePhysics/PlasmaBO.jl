@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Deprecated
+
+- `HermiteVDF(; alm)`: give `coefficients` of normalized Hermite polynomials instead. `HermiteVDF(; w_perp, w_para, alm).coefficients` converts existing ones.
+
 ## [0.3.0] - 2026-11-12
 
 ### Changed

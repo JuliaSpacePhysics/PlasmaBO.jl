@@ -22,7 +22,24 @@ struct HHSolverParam{T}
     vtp::T
     vdz::T              # parallel drift
     vdr::T              # perpendicular ring speed
-    alm::Matrix{T}      # power-basis Hermite coefficients
+    alm::Matrix{T}      # coefficients of ζˡ χᵐ, see `_power_coefficients`
+end
+
+# M[n+1, k+1] = [ζᵏ] hₙ(√2 ζ)
+function _power_basis(::Type{T}, N) where {T}
+    M = zeros(T, N + 1, N + 1)
+    M[1, 1] = one(T)
+    for n in 0:(N - 1), k in 0:(n + 1)
+        M[n + 2, k + 1] = (k ≥ 1 ? 2 * M[n + 1, k] : zero(T)) / sqrt(T(n + 1)) - (n ≥ 1 ? sqrt(T(n) / (n + 1)) * M[n, k + 1] : zero(T))
+    end
+    return M
+end
+
+# The series in powers of ζ = (v∥ - vd_para)/w_para and χ = (v⊥ - vr_perp)/w_perp, f = f₀ Σₗₘ alm[l+1, m+1] ζˡ χᵐ:
+# the form the pole sums Σⱼ bⱼ cⱼˡ and the Γ moments take.
+function _power_coefficients(c::AbstractMatrix, ::Type{T} = eltype(c)) where {T}
+    L, M = size(c) .- 1
+    return transpose(_power_basis(T, L)) * Matrix{T}(c) * _power_basis(T, M)
 end
 
 # Susceptibility is linear in alm: a negative density is |n| with negated coefficients.
@@ -32,7 +49,7 @@ function HHSolverParam(s, ::Type{T}) where {T}
     c = T(s.c)
     return HHSolverParam{T}(
         T(s.Omega), sqrt(abs(T(s.Pi2))), T(h.w_para) / c, T(h.w_perp) / c, T(h.vd_para) / c, T(h.vr_perp) / c,
-        sign(T(s.Pi2)) * Matrix{T}(h.alm)
+        sign(T(s.Pi2)) * _power_coefficients(h.coefficients, T)
     )
 end
 

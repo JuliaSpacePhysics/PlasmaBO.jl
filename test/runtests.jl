@@ -1,5 +1,4 @@
 using PlasmaBO
-using PlasmaBO: hermite_expansion
 using PlasmaPopulations: gyrofrequency, thermal_speed, debye_length, vth_perp_para, kappa_widths, pdf
 using PlasmaPopulations: E_SI as q, ME_SI as me, MP_SI as mp, C_SI as c0, EPS0_SI as ε0, MU0_SI as μ0
 using DoubleFloats, GenericLinearAlgebra, LinearAlgebra, SpecialFunctions
@@ -97,16 +96,18 @@ end
     w_perp, w_para = kappa_widths(proton)
     hermite = HermiteVDF(proton; w_perp, w_para)
 
-    ref = matopen(joinpath(@__DIR__, "firehose_Astfalk17_fvceff1.mat")) do file
-        fvc = read(file, "fvc")
-        HermiteVDF(; w_perp = fvc["vtp"], w_para = fvc["vtz"], alm = fvc["alm"])
-    end
-    @test hermite.alm ≈ ref.alm rtol = 1.0e-4
+    # BO's (Matlab) expansion of the same distribution, as coefficients of powers
+    fvc = matopen(file -> read(file, "fvc"), joinpath(@__DIR__, "firehose_Astfalk17_fvceff1.mat"))
+    @test [hermite.w_perp, hermite.w_para] ≈ [fvc["vtp"], fvc["vtz"]]
+    @test PlasmaBO._power_coefficients(hermite.coefficients) ≈ fvc["alm"] rtol = 1.0e-4
+
+    given = @test_deprecated HermiteVDF(; w_perp, w_para, alm = fvc["alm"])
+    @test given.coefficients ≈ hermite.coefficients rtol = 1.0e-4
 
     kn = 31.0613
     k = kn / 4
     wci = gyrofrequency(p, B0)
-    plasma = Plasma(Population(p, ref; n), Population(Electron, BiMaxwellian; T = 496.683, n); B0)
+    plasma = Plasma(Population(p, hermite; n), Population(Electron, BiMaxwellian; T = 496.683, n); B0)
     ωs = modes(plasma, Wavevector(; k, theta = θ), BOHH(; N = 2, J = 24))
     ω_unstable = filter(ω -> isfinite(ω) && imag(ω) > 0.001 * wci, ωs)
     @test imag.(ω_unstable ./ wci) ≈ [0.062373877285804444] rtol = 1.0e-3
@@ -150,7 +151,7 @@ end
     N, J = 1, 4
     # unit gyro- and plasma frequency, unit thermal speeds
     unit(::Type{T}) where {T} = Plasma(
-        Population(Particle(; q = one(T), m = one(T)), HermiteVDF(; w_perp = one(T), w_para = one(T), alm = ones(T, 1, 1)); n = T(ε0));
+        Population(Particle(; q = one(T), m = one(T)), HermiteVDF(; w_perp = one(T), w_para = one(T), coefficients = ones(T, 1, 1)); n = T(ε0));
         B0 = one(T),
     )
 

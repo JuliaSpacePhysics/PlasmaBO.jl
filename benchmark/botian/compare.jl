@@ -38,9 +38,11 @@ function firehose()
     lines = collect(eachline(results("firehose_alm.csv")))
     w_perp, w_para = parse.(Float64, match(r"w_perp=(\S+) w_para=(\S+)", lines[1]).captures)
     alm = stack(parse.(Float64, split(l, ',')) for l in lines[2:end]; dims = 1)
+    # BO-T's coefficients of powers → of normalized Hermite polynomials
+    coefficients = PlasmaBO._from_power_coefficients(alm)
     n, B0 = 5.0e19, 0.1
     plasma = Plasma(
-        Population(proton, HermiteVDF(; w_perp, w_para, alm); n),
+        Population(proton, HermiteVDF(; w_perp, w_para, coefficients); n),
         Population(electron, BiMaxwellian(; vth = vth(electron, 496.683)); n);
         B0,
     )
