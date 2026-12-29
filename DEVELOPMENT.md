@@ -13,4 +13,6 @@
     - [ ] Derive the dielectric/susceptibility tensor from the relativistic Vlasov–Maxwell equation expressed in momentum space;
     - [ ] relativistic analogs of plasma dispersion function;
     - [ ] Choose basis functions in momentum space (relativistic Maxwell–Jüttner weighted bases).
-- [ ] Better handling of long-tailed distributions
+- [ ] Investigate how faithfully Hermite expansions represent long-tailed distributions and how projection errors affect wave modes.
+- [ ] Find ways to distinguish physical waves from spurious BOHH roots, especially apparent instabilities.
+- [ ] Help users assess whether a tracked branch has converged in both frequency and growth or damping rate.
