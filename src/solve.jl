@@ -30,8 +30,9 @@ include("solver/PBK.jl")
 include("solver/HH.jl")
 include("solver/fluid.jl")
 
-# GenericLinearAlgebra's eigvals! fails on Bumper's UnsafeArray, and an `unsafe_wrap(Array, ...)`
-# alias crashes GC (its intermediates outlive @no_escape), so non-LAPACK types get a copy.
+# Non-LAPACK types get a copy: GenericLinearAlgebra fails on Bumper's UnsafeArray until
+# https://github.com/JuliaArrays/UnsafeArrays.jl/pull/38 and
+# https://github.com/JuliaLinearAlgebra/GenericLinearAlgebra.jl/pull/189 are released.
 _for_eigvals(M::AbstractMatrix{<:Union{ComplexF32, ComplexF64}}) = M
 _for_eigvals(M::AbstractMatrix) = Matrix(M)
 
