@@ -27,7 +27,7 @@ makedocs(;
         "Wave polarization and handedness" => "demo_polarization.md",
         "Math notes" => [
             "BOHH" => "bohh_math.md",
-            "BOPBK" => "math_notes.md",
+            "BOPBK" => "bopbk_math.md",
         ],
     ],
     plugins = [bib],

@@ -10,7 +10,7 @@ the dispersion matrix.
     N::Int = 2
 end
 
-# Past this κ∥, roundoff spreads the pole's chain into the roots (docs/src/math_notes.md).
+# Past this κ∥, roundoff spreads the pole's chain into the roots (docs/src/bopbk_math.md).
 const _PBK_KAPPA_PARA_MAX = 24
 
 function PBK_param(s, ::Type{T}) where {T}
@@ -162,7 +162,7 @@ function _pbk_tail(S, p, n, l, kx, kz, ξ)
     )
 end
 
-# One chain of κ∥ + 2 states per harmonic, scaled by the pole width s; see docs/src/math_notes.md.
+# One chain of κ∥ + 2 states per harmonic, scaled by the pole width s; see docs/src/bopbk_math.md.
 # Each component (x, y, z) has the chains of every species and its current J last.
 _pbk_nstates(p, N) = (2N + 1) * (p.κz + 2)
 
