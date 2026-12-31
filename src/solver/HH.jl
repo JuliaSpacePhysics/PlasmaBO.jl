@@ -197,8 +197,8 @@ function prepare(alg::BOHH, populations, ::Type{T}) where {T}
 end
 
 # One triple per (species, n, j) pole, then one pole-free triple (ξ = 0) per species; E couples
-# to each through -I (the current).
-function _operator(alloc, params, k::Wavevector, alg::BOHH, ::Type{CT}) where {CT}
+# to each through -I (the current). `center` is the harmonic's nΩ + k∥ v_d, which its J poles surround.
+function _reduced_states(alloc, params, k::Wavevector, alg::BOHH, ::Type{CT}) where {CT}
     (; species, jpole) = params
     S, J, N = length(species), length(jpole.czj), alg.N
     SNJ = S * (2N + 1) * J
@@ -206,6 +206,7 @@ function _operator(alloc, params, k::Wavevector, alg::BOHH, ::Type{CT}) where {C
     ξ = alloc(CT, m)
     B = alloc(CT, 3, 3, m)
     tol = alloc(real(CT), m)
+    center = zero!(alloc(real(CT), m))
     kx, kz = real(CT)(k.k_perp), real(CT)(k.k_para)
     for (s, param) in enumerate(species)
         r0 = (s - 1) * (2N + 1) * J
@@ -217,20 +218,28 @@ function _operator(alloc, params, k::Wavevector, alg::BOHH, ::Type{CT}) where {C
         t = 3eps(real(CT)) * max(norm(view(B, :, :, SNJ + s)), maximum(r -> norm(view(B, :, :, r)), rs))
         tol[rs] .= t
         tol[SNJ + s] = t
+        for n in -N:N
+            center[(r0 + (n + N) * J) .+ (1:J)] .= n * param.wc + kz * param.vdz
+        end
     end
-    return _reduced_operator(alloc, ξ, B, tol, kx, kz)
+    return _reduce(alloc, ξ, B, tol, center)
 end
 
-# The operator with auxiliary triples r (ẋᵣ = ξᵣ xᵣ + Bᵣ E, Ė = -Σᵣ xᵣ + k × B) reduced to the states
-# the fields couple to: at each distinct pole, as many as the rank of the summed residue, with pivots
-# below the poles' `tol` cut (Tian, Xie & Wei 2026, arXiv:2610.41450, §3.1). Roots are unchanged
-# (their eq. 15); the dropped eigenvalues sit exactly on the poles.
-function _reduced_operator(alloc, ξ, B, tol, kx, kz)
+_operator(alloc, params, k::Wavevector, alg::BOHH, ::Type{CT}) where {CT} =
+    _dense_operator(alloc, _reduced_states(alloc, params, k, alg, CT), k)
+
+# Auxiliary triples r (ẋᵣ = ξᵣ xᵣ + Bᵣ E, Ė = -Σᵣ xᵣ + k × B) reduced to the states ẏₜ = ξₜ yₜ + Rₜ E,
+# Ė = Σₜ Lₜ yₜ + k × B the fields couple to: at each distinct pole, as many as the rank of the summed
+# residue, with pivots below the poles' `tol` cut (Tian, Xie & Wei 2026, arXiv:2610.41450, §3.1). Roots
+# are unchanged (their eq. 15); the dropped eigenvalues sit exactly on the poles. States of one pole are
+# contiguous.
+function _reduce(alloc, ξ, B, tol, center)
     CT = eltype(ξ)
     m = length(ξ)
     # + 0 maps -0.0 to 0.0, so equal poles sort into contiguous runs.
     perm = sortperm(ξ; by = z -> (real(z) + 0, imag(z) + 0))
     ξr = alloc(CT, 3m)
+    cr = alloc(real(CT), 3m)
     L = alloc(CT, 3, 3m)    # E rows ← reduced states
     Rf = alloc(CT, 3m, 3)   # reduced states ← E
     Q = alloc(CT, 3, 3)
@@ -238,6 +247,7 @@ function _reduced_operator(alloc, ξ, B, tol, kx, kz)
     i = 1
     while i <= m
         pole = ξ[perm[i]]
+        c = center[perm[i]]
         fill!(Q, zero(CT))
         cut = zero(real(CT))
         while i <= m && ξ[perm[i]] == pole
@@ -245,30 +255,44 @@ function _reduced_operator(alloc, ξ, B, tol, kx, kz)
             cut = max(cut, tol[perm[i]])
             i += 1
         end
-        # Complete-pivoting elimination of Q: each pivot Q[a, b] peels the rank-1 term Q[:, b] Q[a, :] / Q[a, b].
-        for _ in 1:3
-            p, idx = findmax(abs, Q)
-            p > cut || break
-            a, b = Tuple(idx)
-            s = sqrt(Q[a, b])   # split the pivot's size evenly between the two couplings
-            r += 1
-            ξr[r] = pole
-            for c in 1:3
-                L[c, r] = Q[c, b] / s
-                Rf[r, c] = Q[a, c] / s
-            end
-            for c in 1:3, d in 1:3
-                Q[d, c] -= L[d, r] * Rf[r, c]
-            end
+        r0 = r
+        r = _rank_factor!(L, Rf, r, Q, cut)
+        ξr[(r0 + 1):r] .= pole
+        cr[(r0 + 1):r] .= c
+    end
+    return (; ξ = view(ξr, 1:r), L = view(L, :, 1:r), R = view(Rf, 1:r, :), center = view(cr, 1:r))
+end
+
+# Complete-pivoting elimination of the 3×3 residue Q: each pivot Q[a, b] above `cut` peels the rank-1 term
+# Q[:, b] Q[a, :] / Q[a, b], stored as column/row r + 1, … of L and R. Returns the last index filled.
+function _rank_factor!(L, R, r, Q, cut)
+    for _ in 1:3
+        p, idx = findmax(abs, Q)
+        p > cut || break
+        a, b = Tuple(idx)
+        s = sqrt(Q[a, b])   # split the pivot's size evenly between the two couplings
+        r += 1
+        for c in 1:3
+            L[c, r] = Q[c, b] / s
+            R[r, c] = Q[a, c] / s
+        end
+        for c in 1:3, d in 1:3
+            Q[d, c] -= L[d, r] * R[r, c]
         end
     end
+    return r
+end
+
+function _dense_operator(alloc, (; ξ, L, R), k)
+    CT = eltype(ξ)
+    r = length(ξ)
     M = zero!(alloc(CT, r + 6, r + 6))
     for t in 1:r
-        M[t, t] = ξr[t]
+        M[t, t] = ξ[t]
     end
-    M[1:r, (r + 1):(r + 3)] .= view(Rf, 1:r, :)
-    M[(r + 1):(r + 3), 1:r] .= view(L, :, 1:r)
-    return _B_E_part!(M, r, kx, kz)
+    M[1:r, (r + 1):(r + 3)] .= R
+    M[(r + 1):(r + 3), 1:r] .= L
+    return _B_E_part!(M, r, real(CT)(k.k_perp), real(CT)(k.k_para))
 end
 
 # D(ω) and D′(ω), D the E rows of the operator with its states and B eliminated:
