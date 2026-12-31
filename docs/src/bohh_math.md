@@ -64,3 +64,20 @@ where $G_{ql} = \frac{1}{\sqrt{\pi}}\int_{-\infty}^{\infty} h_q(\sqrt{2}\zeta)\,
 
 - Only $q \le 2$ are constrained: matching all moments up to $l_{\max}$ is ill-conditioned ($\operatorname{cond} \sim 10^7$ at $l_{\max} = 16$) and excites spurious growth.
 - At $J = 8$ ($l_{\max} = 3$), even parallel profiles retain only $l \in \{0, 2\}$, uniquely fixed by density and parallel pressure (collapsing a product VDF about $w_\| = v_{\text{th}\|}$ to a Maxwellian in $v_\|$). Resolving parallel kurtosis or suprathermal damping requires $J \ge 10$.
+
+## Finding every root
+
+The matrix has one state per pole $\xi_t = n\Omega + k_\| v_d + c_j k_\| w_\|$ and rank of its residue, each coupled only to the fields. Eliminating them leaves the $3\times3$ dispersion tensor, whose determinant has the same roots:
+
+```math
+D(\omega) = \omega I - \frac{k^2 I - \mathbf{k}\mathbf{k}^T}{\omega} - \sum_t \frac{L_t R_t}{\omega - \xi_t}, \qquad
+p(\omega) = \omega^3 \det D(\omega) \prod_t (\omega - \xi_t).
+```
+
+`BOHH` solves for all $n$ zeros of the polynomial $p$ simultaneously by Ehrlich–Aberth iteration, Newton steps that divide out the other iterates so that no two reach the same root:
+
+```math
+z_i \leftarrow z_i - \Big[\frac{p'}{p}(z_i) - \sum_{j \ne i} \frac{1}{z_i - z_j}\Big]^{-1} .
+```
+
+This costs $O(n^2)$, against $O(n^3)$ for the dense eigenvalues. The set must reproduce $\sum_i 1/(s - z_i) = p'(s)/p(s)$ at one point $s$ per decade of frequency from $0.01\,\Omega_\text{ref}$ up, to a relative $\epsilon^{1/3}$ ($6\times10^{-6}$ in `Float64`), which exposes a missed or doubled root unless it nearly coincides with another. If it does not, `retcode` is `Saturated`. This is expected of kappa models at $J \gtrsim 28$, whose residues lose that many digits: the roots are usually still good, and a smaller $J$ or a `Double64` plasma confirms them. Elsewhere a root may be missing, and `eigvals(dispersion_matrix(plasma, k, alg))` is an independent check.

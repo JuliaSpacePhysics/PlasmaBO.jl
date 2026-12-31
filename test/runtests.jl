@@ -171,8 +171,8 @@ end
 
     # Roots converge to the 256-bit reference much faster in extended precision.
     ωref = setprecision(() -> slv(BigFloat), 256)
-    err(ω) = maximum(z -> minimum(abs.(Complex{BigFloat}.(ω) .- z)) / abs(z), ωref)
-    @test err(ωd) < err(slv(Float64)) * big"1e-10"
+    err(ω) = maximum(z -> minimum(abs.(Complex{BigFloat}.(ω) .- z)) / max(abs(z), 1), ωref)
+    @test err(ωd) < err(slv(Float64)) * big"1e-8"
 
     # BOFluid: same generic path; precision follows wave-parameter promotion.
     fluid(::Type{T}, B0) where {T} = Plasma(
@@ -232,7 +232,30 @@ end
     end
 end
 
-@testset "refine with BOHH reaches its rational roots that large-J eigenvalues miss" begin
+@testset "BOHH finds the whole spectrum of its matrix" begin
+    e, p, n, B0 = Electron, Proton, 5.0e6, 1.0e-8
+    plasmas = (
+        Plasma(Population(p, BiMaxwellian; T_perp = 200.0, T_para = 100.0, n), Population(e, BiMaxwellian; T = 100.0, n); B0),
+        Plasma(
+            Population(p, BiMaxwellian; T = 100.0, n = 0.9n), Population(p, BiMaxwellian; T = 100.0, vd_para = 5.0e5, n = 0.1n),
+            Population(e, BiMaxwellian; T = 100.0, n); B0
+        ),
+    )
+    for plasma in plasmas, θ in (0, 45, 89, 90), kd in (0.1, 1.0)
+        k = Wavevector(; k = kd * gyrofrequency(p, B0) / 1.0e5, theta = deg2rad(θ))
+        ωs, ref = modes(plasma, k, BOHH()), eigvals(dispersion_matrix(plasma, k, BOHH()))
+        near(a, b) = all(z -> minimum(abs, b .- z) < 1.0e-4 * max(abs(z), gyrofrequency(p, B0)), a)
+        @test length(ωs) == length(ref) && near(ref, ωs) && near(ωs, ref)
+    end
+    # Nearly perpendicular, each harmonic's poles and roots cluster, and drifting species' harmonics merge
+    isotropic = Plasma(Population(p, BiMaxwellian; T = 100.0, n), Population(e, BiMaxwellian; T = 100.0, n); B0)
+    @test maximum(imag, modes(isotropic, Wavevector(1.0e-6, 1.0e-12), BOHH())) < 1.0e-7 * gyrofrequency(p, B0)
+    for k_para in (6.0e-22, 1.0e-20)
+        @test solve(DispersionProblem(plasmas[2], Wavevector(1.0e-5, k_para)), BOHH()).retcode == ReturnCode.Success
+    end
+end
+
+@testset "BOHH roots keep their digits at large J" begin
     B0 = 1.0e-8
     pk(vp, vz) = HermiteVDF(ProductBiKappa(; vth_perp = vp, vth_para = vz, kappa_perp = 40, kappa_para = 8))
     plasma = Plasma(Population(Proton, pk(3.0e4, 2.5e4); n = 5.0e6), Population(Electron, pk(2.0e6, 2.0e6); n = 5.0e6); B0)
@@ -240,13 +263,9 @@ end
     alg = BOHH(; N = 1, J = 28)
     ωd = ComplexF64.(eigvals(dispersion_matrix(Plasma(plasma.populations...; B0 = Double64(B0)), Wavevector(Double64.((k.k_perp, k.k_para))...), alg)))
     ref = ωd[argmin(abs.(ωd .- 0.62 .+ 0.18im))]   # damped ion mode, ≈ (0.65 - 0.19i) Ωp
-    nearest(alg) = (ω = solve(DispersionProblem(plasma, k), alg).omega; ω[argmin(abs.(ω .- ref))])
-    @test abs(nearest(alg) - ref) > 1.0e-2 * abs(ref)
-    # Seeded from J = 28's own eigenvalue, refine is roundoff-luck (it scatters 3-20% across BLAS builds,
-    # beyond Newton's basin); J = 24's is still accurate to < 1%.
-    r = refine(DispersionProblem(plasma, k), nearest(BOHH(; N = 1, J = 24)), alg).omega
-    @test abs(r - ref) < 1.0e-4 * abs(ref)
-    # 15% off, over a third of the way to the next root: undamped Newton leaves for it from some directions.
+    # Float64 `eigvals` of the same matrix is 3-20% off, depending on the BLAS build
+    @test minimum(ω -> abs(ω - ref), modes(plasma, k, alg)) < 1.0e-4 * abs(ref)
+    # Newton from 15% off, over a third of the way to the next root: undamped Newton leaves for it from some directions.
     @test all(θ -> abs(refine(DispersionProblem(plasma, k), ref * (1 + 0.15cis(θ)), alg).omega - ref) < 1.0e-4 * abs(ref), (0:11) .* (π / 6))
 end
 

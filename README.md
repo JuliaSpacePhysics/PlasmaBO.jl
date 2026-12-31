@@ -44,10 +44,10 @@ exact = refine(branch, Muller(); gate = 0.05)   # or a survey; a root moving fur
 VlasovMaxwellDispersion has no `HermiteVDF`: polish such a plasma's roots on the base models,
 `refine(DispersionProblem(model_plasma, sweep), branch.omega, Muller())`.
 
-The default Float64 eigensolver also loses digits, more at larger `J`, and depends on the plasma
-(a kappa through `HermiteVDF` loses far more than a Maxwellian at the same `J`).
-`refine(sol, BOHH(; N, J); gate)` recovers them: from each root, Newton on `BOHH`'s own rational
-relation. A single-wavevector `Seed` and `Continuation(BOHH())` use the same Newton from their guess.
+`refine(sol, BOHH(; N, J); gate)` moves each root by Newton to that of another `N` and `J`, to check
+convergence in them. A single-wavevector `Seed` and `Continuation(BOHH())` use the same Newton from their
+guess. A `BOHH` solution whose `retcode` is `Saturated` may miss some roots:
+see [when that happens and what to do](docs/src/bohh_math.md#finding-every-root).
 
 | solver | distributions |
 |---|---|
