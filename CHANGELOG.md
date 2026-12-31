@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## [0.3.4] - 2026-12-31
+
+### Changed
+
+- `BOHH` finds all roots by O(n²) Ehrlich–Aberth iteration on `det D(ω)` instead of O(n³) dense eigenvalues: ~10–50× faster and accurate at large `J` (where dense eigenvalues of kappa models could be ~10% off). Sets `retcode = Saturated` if roots may be missing; `nevals` counts `det D` evaluations ([BOHH math notes](docs/src/bohh_math.md)).
+
+## [0.3.3] - 2026-12-30
 
 ### Deprecated
 
