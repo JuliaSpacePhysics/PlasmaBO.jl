@@ -28,6 +28,7 @@ end
 
 include("solver/PBK.jl")
 include("solver/HH.jl")
+include("solver/HH_roots.jl")
 include("solver/fluid.jl")
 
 # Non-LAPACK types get a copy: GenericLinearAlgebra fails on Bumper's UnsafeArray until
