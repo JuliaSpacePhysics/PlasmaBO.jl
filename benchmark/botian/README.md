@@ -5,28 +5,29 @@
 truncated relation from BO-T's own inputs at the same wavevectors.
 
 > [!TIP]
-> **Same roots, 2× faster per wavevector; 8× on a threaded (k, θ) map; ~140× when following the
-> instability branch** instead of eigensolving every wavevector.
+> **Same roots, 16–50× faster per wavevector; ~350× on a threaded (k, θ) map; ~390× when following
+> the instability branch.**
 
-![benchmark](benchmark.png)
+![benchmark](https://github.com/JuliaSpacePhysics/PlasmaBO.jl/releases/download/benchmarks/botian-904f8d28.png)
 
 | task | PlasmaBO solver | BO-T | PlasmaBO | speedup | PlasmaBO root vs BO-T |
 |---|---|---|---|---|---|
-| ring-beam ([Umeda+ 2012](../../docs/src/ringbeam_Umeda12.md)), all roots, 117 k | `BOHH(8, 8)` | 27.9 s | 16.1 s | **1.7×** | ≤ 1e-06 |
-| firehose ([Astfalk+ 2017](../../docs/src/firehose_Astfalk17.md)), all roots, 46 k | `BOHH(2, 24)` | 5.3 s | 2.8 s | **1.9×** | ≤ 7e-04 |
-| ring-beam (k, θ) map, all roots, 510 k | `BOHH(8, 8)`, 10 threads | 147 s | 18.5 s | **8×** | |
-| ring-beam (k, θ) map, unstable branch | `Continuation(BOHH(8, 8))` | 147 s | 1.03 s | **143×** | max γ/Ωe 0.788413 vs 0.788413 |
+| ring-beam ([Umeda+ 2012](../../docs/src/ringbeam_Umeda12.md)), all roots, 117 k | `BOHH(8, 8)` | 27.9 s | 0.6 s | **50×** | ≤ 1e-06 |
+| firehose ([Astfalk+ 2017](../../docs/src/firehose_Astfalk17.md)), all roots, 46 k | `BOHH(2, 24)` | 5.3 s | 0.3 s | **16.5×** | ≤ 1e-04 |
+| ring-beam (k, θ) map, all roots, 510 k | `BOHH(8, 8)`, 10 threads | 147 s | 0.4 s | **352×** | |
+| ring-beam (k, θ) map, unstable branch | `Continuation(BOHH(8, 8))` | 147 s | 0.38 s | **387×** | max γ/Ωe 0.788413 vs 0.788413 |
 
-<sub>Apple M5, Julia 1.14, Python 3.12 + NumPy/SciPy on Accelerate, BO-T at `b9acc6d`.</sub>
+<sub>Apple M5, Julia 1.14, PlasmaBO at `904f8d28`, Python 3.12 + NumPy/SciPy on Accelerate, BO-T at `b9acc6d`.</sub>
 
 ## Reading the results
 
 - **Roots.** Every PlasmaBO root in BO-T's plot window is also a BO-T root, to `|Δω|/(Ωe + |ω|)` in
   the last column. BO-T returns more roots: it also keeps pole states whose field coupling is below
   roundoff, while `BOHH` drops.
-- **Speed.** Per wavevector both are bound by the same dense eigensolve, hence only ~2×. The gap
-  comes from how a scan runs: BO-T solves wavevectors one after another;
-  PlasmaBO threads sweeps, and `Continuation` follows one root by Newton steps without eigensolves.
+- **Speed.** Per wavevector, `BOHH` finds all roots by O(n²) Ehrlich–Aberth iteration on `det D(ω)`
+  instead of an O(n³) dense eigensolve (16–50× faster). Threading sweeps pushes the 2-D `(k, θ)` map
+  to ~350×, and `Continuation` follows one root by damped Newton steps without solving the full
+  spectrum.
 - **Timing scope.** BO-T's timings cover its eigensolve only. Its root selector adds ~1.3 s per wavevector on the ring-beam case.
 
 ## Reproduce
