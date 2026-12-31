@@ -53,10 +53,10 @@ function _besselj_scaled(ν, z::T) where {T}
     return besselj(ν, z) / (z / 2)^ν
 end
 
-# J_ν'(z) / (z/2)^|ν - 1|
-function _dbesselj_scaled(ν, z)
-    iszero(ν) && return -_besselj_scaled(1, z)
-    return (_besselj_scaled(ν - 1, z) - (z / 2)^2 * _besselj_scaled(ν + 1, z)) / 2
+# (J_ν(z) / (z/2)^ν, J_ν'(z) / (z/2)^|ν - 1|)
+function _besselj_pair_scaled(ν, z)
+    jn = _besselj_scaled(ν, z)
+    return jn, iszero(ν) ? -_besselj_scaled(1, z) : _besselj_scaled(ν - 1, z) - ν * jn / 2
 end
 
 # (p1, p2, p3, p4, m) of the S integrals, in `_pbk_S`'s order; only the first three enter at ν = 0.
@@ -72,19 +72,21 @@ const _PBK_S_TERMS = (
 function funcS_pbk(p, ν, λ::T) where {T}
     κx = p.κx
     sgm = p.sigma
-    eps0 = eps(one(T))
     C = 4 * κx^(-sgm - 1) * exp(loggamma(κx + sgm + 1) - loggamma(κx)) / gamma(sgm + 1)
     nterms = iszero(ν) ? 3 : length(_PBK_S_TERMS)
     a = sqrt(2 * λ)
     eJ(p1, p2) = p1 * ν + p2 * abs(ν - 1)
-    I = quadgk(zero(T), T(Inf)) do x
-        jn, djn = _besselj_scaled(ν, x * a), _dbesselj_scaled(ν, x * a)
-        SVector(ntuple(length(_PBK_S_TERMS)) do i
+    # Slowly decaying Bessel oscillations at small κ⊥ need far fewer evaluations at high order.
+    I = quadgk(zero(T), T(Inf); order = 15, rtol = sqrt(eps(T)) / 4) do x
+        jn, djn = _besselj_pair_scaled(ν, x * a)
+        u, v = x^ν * jn, x^abs(ν - 1) * djn
+        w = x^(2 * sgm) * exp(-(κx + sgm + 1) * log1p(x^2 / κx))
+        # Powers -1:3 of x, 0:2 of u and v, 1:2 of the denominator
+        xs, us, vs = (w / x, w, w * x, w * x^2, w * x^3), (one(u), u, u^2), (one(v), v, v^2)
+        hs = (one(T), inv(1 + x^2 / κx))
+        SVector(ntuple(Val(length(_PBK_S_TERMS))) do i
             p1, p2, p3, p4 = _PBK_S_TERMS[i]
-            i > nterms && return zero(T)
-            num = (x + eps0)^(2 * sgm + p3) * x^eJ(p1, p2) * jn^p1 * djn^p2
-            # log1p: the denominator itself overflows Double64 (max ~1e308)
-            num * exp(-(κx + sgm + p4) * log1p(x^2 / κx))
+            i > nterms ? zero(T) : xs[p3 + 2] * us[p1 + 1] * vs[p2 + 1] * hs[p4]
         end)
     end[1]
     return ntuple(length(_PBK_S_TERMS)) do i
