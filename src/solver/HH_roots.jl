@@ -60,6 +60,15 @@ function _det((; x, y, qr, qi, k², g), ω::Complex{T}) where {T}
     return (; det = _dotu(D₁, cof[1]), ddet = sum(_dotu.(cof, dD)))
 end
 
+function pointsolver(prob, alg::BOHH)
+    T = realtype(prob)
+    params = prepare(alg, prob.plasma.populations, T)
+    return function (k)
+        omega = eigvals!(_operator(params, k, alg, Complex{T}))
+        return (; omega, resid = nothing, nevals = 1, converged = true)
+    end
+end
+
 # Newton on det D(ω) = 0. det D cancels, so convergence is judged on the step δ: below atol, or no longer
 # halving below √atol. A full step from a poor seed can land in a neighbouring root's basin, so steps are
 # damped by λ = min(1, 1/2h), h the last step's relative departure from its linear prediction (1 - λ)δ;
@@ -86,10 +95,8 @@ function seedsolver(prob, alg::BOHH; atol = 1.0e-12, maxiter = 50)
     T = realtype(prob)
     params = prepare(alg, prob.plasma.populations, T)
     return function (k, ω0)
-        ω, nevals, retcode = @no_escape begin
-            secular = _secular(_reduced_states(_temp_array, params, k, alg, Complex{T}), k)
-            _newton_det(secular, Complex{T}(ω0), atol, maxiter)
-        end
+        secular = _secular(_reduced_states(params, k, alg, Complex{T}), k)
+        ω, nevals, retcode = _newton_det(secular, Complex{T}(ω0), atol, maxiter)
         return (; omega = ω, resid = nothing, nevals, retcode)
     end
 end
