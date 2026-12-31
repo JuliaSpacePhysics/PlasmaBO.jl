@@ -145,45 +145,43 @@ function _assemble_species!(ξ, B, p::HHSolverParam{T}, r0, kx, kz, (; bzj, czj)
     l_max, m_max = size(alm) .- 1
     b = ntuple(_ -> zero(eltype(ξ)), 6)
 
-    @no_escape begin
-        Γ = _temp_array(T, 12, m_max + 3)
-        Ils = _temp_array(T, l_max + 3)
-        Tₗ = _temp_array(T, 6, l_max + 1)
-        Uₗ = _temp_array(T, 6, l_max + 1)
-        Ils .= funIn.(T, 0:(l_max + 2))
+    Γ = zeros(T, 12, m_max + 3)
+    Ils = zeros(T, l_max + 3)
+    Tₗ = zeros(T, 6, l_max + 1)
+    Uₗ = zeros(T, 6, l_max + 1)
+    Ils .= funIn.(T, 0:(l_max + 2))
 
-        # Γ serves both ±a: n enters otherwise only through n·wc and the sign of the V₁ products.
-        for a in 0:N
-            _compute_integral_matrices!(Γ, a, as, d, m_max)
-            Γ .*= 2 / R
-            _precompute_lm_sums!(Tₗ, Uₗ, alm, Γ)
+    # Γ serves both ±a: n enters otherwise only through n·wc and the sign of the V₁ products.
+    for a in 0:N
+        _compute_integral_matrices!(Γ, a, as, d, m_max)
+        Γ .*= 2 / R
+        _precompute_lm_sums!(Tₗ, Uₗ, alm, Γ)
 
-            s11 = s22 = s33 = zero(T)
-            @inbounds for l in 0:l_max
-                Iₗ₋₁ = l >= 1 ? Ils[l] : zero(T)
-                s11 += Ils[l + 1] * Tₗ[1, l + 1]
-                s22 += Ils[l + 1] * Tₗ[4, l + 1]
-                s33 += (dr * (2 * Ils[l + 2] - l * Iₗ₋₁) + (2 * Ils[l + 3] - l * Ils[l + 1])) * Uₗ[6, l + 1]
-            end
-            mult = a == 0 ? 1 : 2
-            b = b .- mult * wp2 .* (s11, 0, 0, s22, 0, s33)
+        s11 = s22 = s33 = zero(T)
+        @inbounds for l in 0:l_max
+            Iₗ₋₁ = l >= 1 ? Ils[l] : zero(T)
+            s11 += Ils[l + 1] * Tₗ[1, l + 1]
+            s22 += Ils[l + 1] * Tₗ[4, l + 1]
+            s33 += (dr * (2 * Ils[l + 2] - l * Iₗ₋₁) + (2 * Ils[l + 3] - l * Ils[l + 1])) * Uₗ[6, l + 1]
+        end
+        mult = a == 0 ? 1 : 2
+        b = b .- mult * wp2 .* (s11, 0, 0, s22, 0, s33)
 
-            for j in 1:J
-                cⱼ = kz < 0 ? -czj[j] : czj[j]   # the poles of Z(ζ) mirror for k∥ < 0
-                P, Q = _pole_sums(Tₗ, Uₗ, cⱼ)
-                u = cⱼ * vtz + vdz
-                w = u / vtp
-                for n in (a == 0 ? (0,) : (-a, a))
-                    cnj = n * wc + kz * u
-                    # At n = 0 the pole's k∥ cancels exactly, keeping k∥ = 0 regular.
-                    X = (wp2 * bzj[j]) .* (iszero(n) ? (vq / u) .* Q : (n * wc .* P .+ (kz * vq) .* Q) ./ cnj)
-                    sn = sign(n)
-                    pj = (X[1], im * sn * X[2], sn * w * X[3], X[4], -im * w * X[5], w^2 * X[6])
-                    r = r0 + (n + N) * J + j
-                    ξ[r] = cnj
-                    _coupling!(view(B, :, :, r), pj)
-                    b = b .- pj
-                end
+        for j in 1:J
+            cⱼ = kz < 0 ? -czj[j] : czj[j]   # the poles of Z(ζ) mirror for k∥ < 0
+            P, Q = _pole_sums(Tₗ, Uₗ, cⱼ)
+            u = cⱼ * vtz + vdz
+            w = u / vtp
+            for n in (a == 0 ? (0,) : (-a, a))
+                cnj = n * wc + kz * u
+                # At n = 0 the pole's k∥ cancels exactly, keeping k∥ = 0 regular.
+                X = (wp2 * bzj[j]) .* (iszero(n) ? (vq / u) .* Q : (n * wc .* P .+ (kz * vq) .* Q) ./ cnj)
+                sn = sign(n)
+                pj = (X[1], im * sn * X[2], sn * w * X[3], X[4], -im * w * X[5], w^2 * X[6])
+                r = r0 + (n + N) * J + j
+                ξ[r] = cnj
+                _coupling!(view(B, :, :, r), pj)
+                b = b .- pj
             end
         end
     end
@@ -198,15 +196,15 @@ end
 
 # One triple per (species, n, j) pole, then one pole-free triple (ξ = 0) per species; E couples
 # to each through -I (the current). `center` is the harmonic's nΩ + k∥ v_d, which its J poles surround.
-function _reduced_states(alloc, params, k::Wavevector, alg::BOHH, ::Type{CT}) where {CT}
+function _reduced_states(params, k::Wavevector, alg::BOHH, ::Type{CT}) where {CT}
     (; species, jpole) = params
     S, J, N = length(species), length(jpole.czj), alg.N
     SNJ = S * (2N + 1) * J
     m = SNJ + S
-    ξ = alloc(CT, m)
-    B = alloc(CT, 3, 3, m)
-    tol = alloc(real(CT), m)
-    center = zero!(alloc(real(CT), m))
+    ξ = zeros(CT, m)
+    B = zeros(CT, 3, 3, m)
+    tol = zeros(real(CT), m)
+    center = zeros(real(CT), m)
     kx, kz = real(CT)(k.k_perp), real(CT)(k.k_para)
     for (s, param) in enumerate(species)
         r0 = (s - 1) * (2N + 1) * J
@@ -222,27 +220,27 @@ function _reduced_states(alloc, params, k::Wavevector, alg::BOHH, ::Type{CT}) wh
             center[(r0 + (n + N) * J) .+ (1:J)] .= n * param.wc + kz * param.vdz
         end
     end
-    return _reduce(alloc, ξ, B, tol, center)
+    return _reduce(ξ, B, tol, center)
 end
 
-_operator(alloc, params, k::Wavevector, alg::BOHH, ::Type{CT}) where {CT} =
-    _dense_operator(alloc, _reduced_states(alloc, params, k, alg, CT), k)
+_operator(params, k::Wavevector, alg::BOHH, ::Type{CT}) where {CT} =
+    _dense_operator(_reduced_states(params, k, alg, CT), k)
 
 # Auxiliary triples r (ẋᵣ = ξᵣ xᵣ + Bᵣ E, Ė = -Σᵣ xᵣ + k × B) reduced to the states ẏₜ = ξₜ yₜ + Rₜ E,
 # Ė = Σₜ Lₜ yₜ + k × B the fields couple to: at each distinct pole, as many as the rank of the summed
 # residue, with pivots below the poles' `tol` cut (Tian, Xie & Wei 2026, arXiv:2610.41450, §3.1). Roots
 # are unchanged (their eq. 15); the dropped eigenvalues sit exactly on the poles. States of one pole are
 # contiguous.
-function _reduce(alloc, ξ, B, tol, center)
+function _reduce(ξ, B, tol, center)
     CT = eltype(ξ)
     m = length(ξ)
     # + 0 maps -0.0 to 0.0, so equal poles sort into contiguous runs.
     perm = sortperm(ξ; by = z -> (real(z) + 0, imag(z) + 0))
-    ξr = alloc(CT, 3m)
-    cr = alloc(real(CT), 3m)
-    L = alloc(CT, 3, 3m)    # E rows ← reduced states
-    Rf = alloc(CT, 3m, 3)   # reduced states ← E
-    Q = alloc(CT, 3, 3)
+    ξr = zeros(CT, 3m)
+    cr = zeros(real(CT), 3m)
+    L = zeros(CT, 3, 3m)    # E rows ← reduced states
+    Rf = zeros(CT, 3m, 3)   # reduced states ← E
+    Q = zeros(CT, 3, 3)
     r = 0
     i = 1
     while i <= m
@@ -283,10 +281,10 @@ function _rank_factor!(L, R, r, Q, cut)
     return r
 end
 
-function _dense_operator(alloc, (; ξ, L, R), k)
+function _dense_operator((; ξ, L, R), k)
     CT = eltype(ξ)
     r = length(ξ)
-    M = zero!(alloc(CT, r + 6, r + 6))
+    M = zeros(CT, r + 6, r + 6)
     for t in 1:r
         M[t, t] = ξ[t]
     end

@@ -8,7 +8,6 @@ projects = ["test", "docs", "benchmark"]
 
 [deps]
 Bessels = "0e736298-9ec6-45e8-9647-e4fc86a2fe38"
-Bumper = "8ce10254-0962-460f-a3d8-1f77fea1446e"
 Gamma = "a0844989-3bd2-4988-8bea-c9407ab0941b"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 PlasmaDispersionBase = "d133dfe1-3f12-4270-b956-f7134e633753"
@@ -27,7 +26,6 @@ PlasmaBOSpecialFunctionsExt = "SpecialFunctions"
 
 [compat]
 Bessels = "0.2"
-Bumper = "0.7"
 Gamma = "1"
 LinearAlgebra = "1"
 PlasmaDispersionBase = "0.2"

@@ -45,20 +45,16 @@ function (f::_HermitePDF)(v_perp, v_para)
     Base.require_one_based_indexing(c)
     hpara = weighted_hermites(v_para, d.vd_para, d.w_para, size(c, 1) - 1)
     hperp = weighted_hermites(v_perp, d.vr_perp, d.w_perp, size(c, 2) - 1)
-    series = @no_escape begin
-        buf = _temp_array(eltype(hpara), length(hpara))
-        copyto!(buf, hpara)
-        s = zero(promote_type(eltype(c), eltype(hpara), eltype(hperp)))
-        @inbounds for (m, hm) in enumerate(hperp)
-            t = zero(s)
-            @simd for l in eachindex(buf)
-                t = muladd(c[l, m], buf[l], t)
-            end
-            s = muladd(hm, t, s)
+    buf = collect(hpara)
+    s = zero(promote_type(eltype(c), eltype(hpara), eltype(hperp)))
+    @inbounds for (m, hm) in enumerate(hperp)
+        t = zero(s)
+        @simd for l in eachindex(buf)
+            t = muladd(c[l, m], buf[l], t)
         end
-        s
+        s = muladd(hm, t, s)
     end
-    return f.f₀ * series
+    return f.f₀ * s
 end
 
 pdf(d::HermiteVDF) = _HermitePDF(d, _reference_peak(d))
